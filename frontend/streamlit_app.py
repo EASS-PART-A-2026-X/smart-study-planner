@@ -26,7 +26,7 @@ st.html(
     <style>
       .wordmark { text-align: center; font-weight: 300; font-size: 2.3rem;
                   letter-spacing: .42em; text-transform: uppercase; margin-top: 1rem; }
-      .wordmark.hero { font-size: 2.48rem; line-height: 1.5; margin-top: 12vh; }
+      .wordmark.hero { font-size: 2.48rem; line-height: 1.45; margin-top: 0; }
       .gold-rule { width: 56px; height: 1px; background: #B08D57; margin: .9rem auto 1.6rem; }
       .tagline { text-align: center; font-weight: 300; color: #7A7266; margin-bottom: 2rem; }
       .tagline.notice { color: #B08D57; margin-bottom: .4rem; }
@@ -79,8 +79,16 @@ if not account.is_logged_in():
     st.html(
         """
         <style>
-          [data-testid="stMainBlockContainer"] { max-width: 736px; }
-          .tagline { font-size: 0.96rem; }
+          /* Fit a laptop screen without scrolling: less padding than Streamlit's
+             default 6rem, and the language switch in the top corner, not on a row. */
+          [data-testid="stMainBlockContainer"] {
+            max-width: 736px; padding-top: 1.5rem; padding-bottom: .5rem;
+          }
+          /* Above Streamlit's own header bar, which is white and sits on top. */
+          .st-key-landing-bar { position: fixed; top: .9rem; right: 4.5rem; z-index: 1000000;
+                                width: auto; }
+          .tagline { font-size: 0.96rem; margin-bottom: .9rem; }
+          .gold-rule { margin: .6rem auto 1rem; }
           [data-testid="stWidgetLabel"] p { font-size: 0.88rem; }
           [data-testid="stTextInput"] input { font-size: 0.92rem; min-height: 2.43rem; }
           .stButton button, [data-testid="stFormSubmitButton"] button { min-height: 2.48rem; }
@@ -88,9 +96,7 @@ if not account.is_logged_in():
         </style>
         """
     )
-    with st.container(key="landing-bar"):
-        _, switch_col = st.columns([2, 1.3])
-    with switch_col, st.container(horizontal=True, horizontal_alignment="right"):
+    with st.container(key="landing-bar", width="content"):
         account.language_switch()
     st.html(
         '<div class="wordmark hero">Smart Study Planner</div><div class="gold-rule"></div>'
