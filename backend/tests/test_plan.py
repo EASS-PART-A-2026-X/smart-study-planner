@@ -34,7 +34,7 @@ def today():
 @pytest.fixture(autouse=True)
 def no_backoff(monkeypatch):
     # tenacity waits between attempts; make it instant in tests.
-    monkeypatch.setattr(AIClient._post_plan.retry, "sleep", lambda seconds: None)
+    monkeypatch.setattr(AIClient._post.retry, "sleep", lambda seconds: None)
 
 
 @pytest.fixture
