@@ -127,6 +127,12 @@
       "title": "Start Date",
       "type": "string"
      },
+     "studied_today_hours": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Studied Today Hours",
+      "type": "number"
+     },
      "tasks": {
       "items": {
        "$ref": "#/components/schemas/PlanTask"
@@ -236,6 +242,12 @@
       "minimum": 1.0,
       "title": "Id",
       "type": "integer"
+     },
+     "studied_hours": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Studied Hours",
+      "type": "number"
      },
      "title": {
       "maxLength": 200,

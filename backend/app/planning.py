@@ -24,7 +24,7 @@ from app.ai_contract import (
 )
 from app.auth import CurrentUser
 from app.models import StudyConstraints, StudyPlan, TaskType, User
-from app.queries import user_tasks
+from app.queries import study_minutes, user_tasks
 
 MAX_TASKS = 500  # the AI service's limit; the most urgent tasks go first
 
@@ -154,16 +154,31 @@ def plan_request(session: db.Session, user: User, today: date) -> PlanRequest:
                 type=task.type,
                 due_at=task.due_at,
                 estimated_hours=task.estimated_hours,
+                studied_hours=task.studied_minutes / 60,
             )
             for task in tasks[:MAX_TASKS]
         ],
         note=limits.note,
+        studied_today_hours=sum(study_minutes(session, user, today).values()) / 60,
     )
 
 
 def inputs(request: dict) -> dict:
-    """What a plan depends on, apart from its first day."""
-    return {key: value for key, value in request.items() if key != "start_date"}
+    """What makes a plan outdated when it changes, apart from its first day.
+
+    Study time is left out on purpose: studying is following the plan, so it
+    must not mark the plan as outdated. The next plan still counts it.
+    """
+    kept = {
+        key: value
+        for key, value in request.items()
+        if key not in ("start_date", "studied_today_hours")
+    }
+    kept["tasks"] = [
+        {key: value for key, value in task.items() if key != "studied_hours"}
+        for task in request["tasks"]
+    ]
+    return kept
 
 
 def plan_public(row: StudyPlan, outdated: bool) -> PlanPublic:

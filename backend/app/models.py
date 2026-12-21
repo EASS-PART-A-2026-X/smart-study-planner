@@ -9,7 +9,7 @@ from pydantic import (
     NaiveDatetime,
     model_validator,
 )
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, Index, text
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -197,6 +197,7 @@ def exam_status(due_at: datetime, now: datetime) -> TaskStatus:
 class TaskPublic(TaskBase):
     id: int
     course: CoursePublic  # the course's name too, so a client needs no second request
+    studied_minutes: int = 0  # stopped study sessions, see app/study.py
 
     @model_validator(mode="after")
     def set_exam_status(self):
@@ -210,6 +211,28 @@ class CourseTasks(SQLModel):
 
     course: CoursePublic
     tasks: list[TaskPublic]
+
+
+class StudySession(SQLModel, table=True):
+    """Study time on one task: running while `minutes` is empty."""
+
+    # The database itself allows one running timer per user, so two tabs that
+    # start at the same moment cannot both succeed.
+    __table_args__ = (
+        Index(
+            "one_running_timer",
+            "user_id",
+            unique=True,
+            sqlite_where=text("minutes IS NULL"),
+            postgresql_where=text("minutes IS NULL"),
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    task_id: int = Field(foreign_key="task.id", index=True)
+    started_at: NaiveDatetime  # local time, like due_at
+    minutes: int | None = None
 
 
 # ---- Study plan (EX3); request and response models are in app/planning.py ----
