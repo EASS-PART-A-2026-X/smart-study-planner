@@ -144,6 +144,45 @@ def test_when_not_everything_fits_the_most_tasks_stay_on_time():
     assert not plan.all_fit
 
 
+def test_a_task_that_cannot_fully_fit_still_gets_the_time_it_can_use():
+    # 2 h a day. Task 1 needs 6 h by Tuesday, with only 4 h free before it.
+    # Task 2 has three weeks. Sunday and Monday go to task 1, and task 2 still
+    # finishes on time.
+    plan = make_plan(request([task(1, day(2), 6), task(2, day(20), 4)]))
+    tasks = assessed(plan)
+
+    assert hours_by_day(plan, 1)[:2] == [2, 2]
+    assert tasks[1]["missing_hours"] == 2
+    assert tasks[2]["assessment"] == "on_track"
+
+
+def test_among_tasks_that_cannot_fit_the_one_due_soonest_goes_first():
+    # Neither fits. Task 1 is due Tuesday: only Sunday and Monday can help it.
+    # Task 2 is due in nine days and can use the rest of the week.
+    plan = make_plan(request([task(1, day(2), 10), task(2, day(9), 30)]))
+
+    assert hours_by_day(plan, 1)[:2] == [2, 2]
+    assert hours_by_day(plan, 2)[2:7] == [2, 2, 2, 2, 2]
+
+
+def test_a_shortfall_task_due_later_does_not_push_a_fitting_task_back():
+    # Task 1 fits (2 h by Wednesday) and is due first. Task 2 cannot fit and is
+    # due Thursday. Task 1 is not left to the last day for task 2's sake.
+    plan = make_plan(request([task(1, day(3), 2), task(2, day(4), 20)]))
+
+    assert hours_by_day(plan, 1)[0] == 2
+
+
+def test_a_shortfall_task_never_makes_a_fitting_task_late():
+    # Task 1 fits only if it gets Sunday and Monday; task 2 cannot fit anyway
+    # and is due the same day, so it must wait.
+    plan = make_plan(request([task(1, day(2), 4), task(2, day(2), 6)]))
+    tasks = assessed(plan)
+
+    assert tasks[1]["assessment"] == "on_track"
+    assert hours_by_day(plan, 2)[:2] == [0, 0]
+
+
 def test_tasks_the_plan_cannot_schedule_are_reported():
     tasks = [
         task(1, day(4), None),  # no estimate
@@ -274,7 +313,7 @@ def random_week(rng: random.Random, baseline, task_ids: list[int]) -> ProposedWe
 def test_a_random_accepted_week_keeps_what_the_baseline_promises():
     rng = random.Random(2027)
     accepted = 0
-    for _ in range(3000):
+    for _ in range(5000):
         weekly = {name: rng.choice([0, 1, 2, 3]) for name in WEEKDAYS}
         count = rng.randrange(2, 5)
         tasks = [

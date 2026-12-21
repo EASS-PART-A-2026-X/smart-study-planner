@@ -6,12 +6,13 @@ Hours are counted in half-hour units internally, so sums are exact integers.
 2. A task can be worked on only on days before its due date, whatever the time
    it is due: the due day itself is never planned, even for a task due at 23:59.
 3. If not every task fits, keep the largest number of tasks on time
-   (Moore-Hodgson); the others still get whatever time is left, and their
-   missing hours are reported.
-4. Each half hour goes to the task with the least slack (least-laxity-first),
-   tasks that fit before those that do not. Slack is the free time left before
-   the due date minus the work left, so a long task due later can come before
-   a short one due sooner.
+   (Moore-Hodgson), and report the missing hours of the others.
+4. Each half hour goes to the fitting task with the least slack
+   (least-laxity-first). Slack is the free time left before the due date minus
+   the work left, so a long task due later can come before a short one due
+   sooner. A task that cannot fully fit still gets the time it can use: a half
+   hour goes to it when every fitting task can still finish on time without
+   that half hour and it is due no later (see next_task).
 
 The model may rearrange the first week (see app/agent.py). proposal_problems
 decides whether a proposal is accepted; make_plan then plans the rest of the
@@ -79,6 +80,52 @@ def fitting_ids(candidates: list[Candidate], before: list[int]) -> set[int]:
     return {c.task.id for c in kept}
 
 
+def fits_still(
+    fitting: list[Candidate], left: dict[int, int], before: list[int], after: int
+) -> bool:
+    """Whether every fitting task can still finish on time using only the free
+    time after `after` (an EDF check: by due date, the work fits each time)."""
+    work = 0
+    for c in sorted(fitting, key=lambda c: (c.deadline, c.order)):
+        work += left[c.task.id]
+        if work > before[c.deadline] - after:
+            return False
+    return True
+
+
+def next_task(
+    open_now: list[Candidate],
+    fits: set[int],
+    left: dict[int, int],
+    before: list[int],
+    now: int,
+) -> int:
+    """The task that gets the next half hour.
+
+    Among tasks that fit, the one with the least slack: the free time left
+    before its due date minus the work it still needs. A task that cannot fully
+    fit may take the half hour when every fitting task can still finish on time
+    without it and it is due no later; among those, the one due soonest goes
+    first, since only it can still use this time.
+    """
+    fitting = [c for c in open_now if c.task.id in fits]
+    short = [c for c in open_now if c.task.id not in fits]
+    soonest = min(short, key=lambda c: (c.deadline, c.order), default=None)
+    if not fitting:
+        return soonest.task.id
+    _, (_, least_slack) = min(
+        (before[c.deadline] - now - left[c.task.id], c.order) for c in fitting
+    )
+    best = next(c for c in fitting if c.task.id == least_slack)
+    if (
+        soonest is not None
+        and soonest.deadline <= best.deadline
+        and fits_still(fitting, left, before, now + 1)
+    ):
+        return soonest.task.id
+    return best.task.id
+
+
 def make_plan(request: PlanRequest, week: ProposedWeek | None = None) -> PlanResponse:
     """The baseline plan, or, given an accepted `week`, the plan built on it."""
     start = request.start_date
@@ -121,17 +168,8 @@ def make_plan(request: PlanRequest, week: ProposedWeek | None = None) -> PlanRes
             open_now = [c for c in candidates if left[c.task.id] and day < c.deadline]
             if not open_now:
                 break
-            # The next half hour goes to the task with the least slack: the free
-            # time left before its due date minus the work it still needs.
             now = before[day] + used  # free time already behind us
-            _, _, (_, chosen) = min(
-                (
-                    c.task.id not in fits,
-                    before[c.deadline] - now - left[c.task.id],
-                    c.order,
-                )
-                for c in open_now
-            )
+            chosen = next_task(open_now, fits, left, before, now)
             left[chosen] -= 1
             planned[day][chosen] = planned[day].get(chosen, 0) + 1
             used += 1
@@ -275,4 +313,7 @@ def proposal_problems(
         if t.assessment == Assessment.ON_TRACK
         and assessed[t.task_id] != Assessment.ON_TRACK
     ]
+    missing = sum(t.missing_hours for t in baseline.tasks)
+    if sum(t.missing_hours for t in result.tasks) > missing:
+        problems.append("more hours would be missing than in the suggested plan")
     return problems

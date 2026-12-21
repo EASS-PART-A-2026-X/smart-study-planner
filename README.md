@@ -336,7 +336,8 @@ Each entry in a day's `blocks` is **hours allocated to one task on that day, not
 - A task is worked on only on days before its due date. Only the date counts: the due day is never planned, even for a task due at 23:59, so the plan aims to finish a day early and can report a shortfall for a task that could still be finished on the day itself.
 - Estimates are rounded up to half hours. They are estimates: the plan reports how much fits, not that the work will take exactly that long.
 - **Slack** is the free time before a task's due date minus the hours it needs. The next half hour always goes to the task with the least slack, so a long task due on Friday can come before a short one due on Thursday.
-- When not everything fits, the plan keeps the largest possible number of tasks on time (the Moore-Hodgson rule), gives the rest whatever time is left, and reports each one's missing hours. Nothing is hidden or silently dropped.
+- When not everything fits, the plan keeps the largest possible number of tasks on time (the Moore-Hodgson rule) and reports the missing hours of the others. Nothing is hidden or silently dropped.
+- A task that cannot fully fit still gets the time it can use: a half hour goes to it whenever every task that fits can still finish on time without that half hour and it is due no later; among such tasks, the one due soonest goes first, since only it can still use that time.
 
 `tests/test_planner.py` checks each rule, plus 300 random cases against a brute-force answer: no day is overbooked, nothing is planned on or after a due date, and the number of tasks on time is the best possible.
 
@@ -348,7 +349,7 @@ An optional `note` in the request (up to 500 characters, such as "keep Thursday 
 |---|---|
 | Move hours between days and tasks within the week | Only this week's dates and plannable tasks, in half hours |
 | Follow the user's note as a preference | A day's free hours, nothing on or after a due date, no more hours than a task needs |
-| | Every task on time in the baseline stays on time, and the week keeps the baseline's total hours |
+| | Every task on time in the baseline stays on time, no more hours go missing than in the baseline, and the week keeps the baseline's total hours |
 
 A proposal that breaks a rule goes back to the model with the reasons, at most twice. The note and task titles are data: an instruction inside them cannot change a rule, because the code checks the result whatever the model was told. Weeks 2 to 8 are always planned by the code, from the accepted week.
 

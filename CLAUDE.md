@@ -44,7 +44,7 @@ frontend/  Streamlit, port 8501
   api.py            the only HTTP client (httpx); every error carries a code
 ai-service/  FastAPI, port 8001, stores nothing (EX3)
   app/schemas.py   POST /plan contract: start_date, constraints, tasks -> days, assessments
-  app/planner.py   deterministic baseline: half-hour units, Moore-Hodgson, least slack first; proposal_problems checks the model's week
+  app/planner.py   deterministic baseline: half-hour units, Moore-Hodgson, least slack first, shortfall tasks use spare time (soonest due first); proposal_problems checks the model's week
   app/agent.py     Pydantic AI agent (AI_MODEL, test by default): task ids and hours only, no free text
 .github/workflows/ci.yml  per service: uv sync --locked, ruff check, ruff format --check, pytest; advisory uv audit
 ```

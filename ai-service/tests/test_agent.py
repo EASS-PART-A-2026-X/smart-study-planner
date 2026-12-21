@@ -177,6 +177,34 @@ def test_tasks_the_plan_cannot_schedule_stay_out_of_the_week(client, task_id):
     assert plan["fallback_reason"] == "invalid_output"
 
 
+def test_a_week_that_leaves_more_hours_missing_is_rejected(client):
+    # Task 1 cannot fully fit: the baseline gives it Sunday and Monday (2 h short).
+    # The week below keeps every hour and every on-time task on time, but spends
+    # those two days on task 3, which has weeks left: task 1 ends 6 h short.
+    tasks = [
+        task(1, TUESDAY, 6),
+        task(2, "2026-11-21", 4),
+        task(3, "2026-12-01", 20),
+    ]
+    worse = week(
+        (SUNDAY, {3: 2}),
+        (MONDAY, {3: 2}),
+        (TUESDAY, {2: 2}),
+        (WEDNESDAY, {2: 2}),
+        *((f"2026-11-0{i}", {3: 2}) for i in range(5, 8)),
+    )
+    seen = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen.append(list(messages))
+        return reply_with(worse, info)
+
+    plan = post(client, FunctionModel(respond), tasks=tasks)
+
+    assert "more hours would be missing" in str(seen[1])
+    assert plan["fallback_reason"] == "invalid_output"
+
+
 def test_a_week_that_makes_a_task_late_is_rejected(client):
     # Task 1 needs all of Sunday and Monday. The week below keeps every hour of
     # the baseline and breaks no other rule, but task 1 gets only Monday.
