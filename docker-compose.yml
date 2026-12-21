@@ -1,0 +1,75 @@
+# The whole product with one command, from a clean clone and with no .env file:
+#
+#     docker compose up --build --wait
+#
+# Then open http://localhost:8501. Only the frontend and the backend are
+# published, and only on this computer; the AI service has no published port.
+name: smart-study-planner
+
+services:
+  ai-service:
+    build: ./ai-service
+    # Optional: the model and its key. Without the file, AI_MODEL is "test".
+    env_file:
+      - path: .env
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s # while starting, ask every second
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      AI_SERVICE_URL: http://ai-service:8001
+    volumes:
+      - planner-data:/app/data # the SQLite database
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s # while starting, ask every second
+    restart: unless-stopped
+
+  # Runs once and exits: creates the demo account, or finds it already there.
+  demo-data:
+    build: ./backend
+    command: ["python", "scripts/demo_data.py", "http://backend:8000"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: "no"
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      backend:
+        condition: service_healthy
+      demo-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s # while starting, ask every second
+    restart: unless-stopped
+
+volumes:
+  planner-data:

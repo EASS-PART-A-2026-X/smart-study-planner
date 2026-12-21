@@ -1,6 +1,5 @@
-# Runs every service's checks on each pull request and on each push to main.
-# Based on the course's Lecture 10 workflow; the compose job is added once
-# docker-compose.yml exists (EX3).
+# Runs every service's checks, and the whole stack in Docker Compose, on each
+# pull request and on each push to main. Based on the course's Lecture 10 workflow.
 name: CI
 
 on:
@@ -43,6 +42,36 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+
+  compose:
+    name: compose (whole stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_PROJECT: frontend # the browser test and Ruff come from its dev group
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.13.5"
+          enable-cache: true
+          working-directory: frontend
+      - run: uv sync --locked
+      - run: uv run ruff check scripts && uv run ruff format --check scripts
+      # No .env here, as in a clean clone: the AI service uses its test model.
+      - run: docker compose up --build --wait
+      - name: Plan, persistence and a stopped AI service
+        run: python3 scripts/check_stack.py
+      - run: uv run playwright install --with-deps chromium
+      - name: The browser test against the stack
+        run: uv run pytest frontend/e2e --base-url http://127.0.0.1:8501
+      - name: Container logs
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100
+      - if: always()
+        run: docker compose down --volumes
 
   audit:
     name: audit (advisory)
