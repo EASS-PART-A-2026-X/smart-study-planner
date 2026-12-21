@@ -12,20 +12,56 @@ from pathlib import Path
 
 from pydantic.json_schema import models_json_schema
 
-from app.ai_contract import PlanRequest, PlanResponse
+from app.ai_contract import (
+    ChangeRequest,
+    ChangeResponse,
+    ExtractRequest,
+    ExtractResponse,
+    PlanRequest,
+    PlanResponse,
+)
 
 PUBLISHED = json.loads((Path(__file__).parent / "ai_openapi.json").read_text())
 THEIRS = PUBLISHED["components"]["schemas"]
 
 # Our schemas, with references written the way OpenAPI writes them.
 _, OUR_SCHEMA = models_json_schema(
-    [(PlanRequest, "validation"), (PlanResponse, "serialization")],
+    [
+        (PlanRequest, "validation"),
+        (PlanResponse, "serialization"),
+        (ExtractRequest, "validation"),
+        (ExtractResponse, "serialization"),
+        (ChangeRequest, "validation"),
+        (ChangeResponse, "serialization"),
+    ],
     ref_template="#/components/schemas/{model}",
 )
 OURS = OUR_SCHEMA["$defs"]
 
-SENT = ("PlanRequest", "Constraints", "WeeklyHours", "PlanTask", "TaskType")
-READ = ("PlanResponse", "DayPlan", "Block", "TaskAssessment", "Assessment")
+SENT = (
+    "PlanRequest",
+    "Constraints",
+    "WeeklyHours",
+    "PlanTask",
+    "TaskType",
+    "ExtractRequest",
+    "KnownCourse",
+    "KnownTask",
+    "ChangeRequest",
+)
+READ = (
+    "PlanResponse",
+    "DayPlan",
+    "Block",
+    "TaskAssessment",
+    "Assessment",
+    "FallbackReason",
+    "ExtractResponse",
+    "FoundItem",
+    "ReviewFlag",
+    "ChangeResponse",
+    "SuggestedChange",
+)
 
 
 def fields(schema: dict) -> dict:
@@ -41,8 +77,9 @@ def fields(schema: dict) -> dict:
     }
 
 
-def test_every_model_we_use_is_published():
+def test_every_model_we_use_is_published_and_checked():
     assert set(OURS) <= set(THEIRS)
+    assert set(OURS) == {*SENT, *READ}
 
 
 def test_what_we_send_is_exactly_what_they_accept():
@@ -60,7 +97,7 @@ def test_what_we_send_is_exactly_what_they_accept():
 
 
 def test_what_we_read_is_what_they_answer():
-    for name in (*READ, "FallbackReason"):
+    for name in READ:
         ours, theirs = OURS[name], THEIRS[name]
         if "enum" in ours:  # every value they may answer must be known to us
             assert set(theirs["enum"]) <= set(ours["enum"]), name

@@ -31,6 +31,63 @@
     "title": "Block",
     "type": "object"
    },
+   "ChangeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "constraints": {
+      "$ref": "#/components/schemas/Constraints"
+     },
+     "text": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "today": {
+      "format": "date",
+      "title": "Today",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "today",
+     "constraints"
+    ],
+    "title": "ChangeRequest",
+    "type": "object"
+   },
+   "ChangeResponse": {
+    "properties": {
+     "changes": {
+      "items": {
+       "$ref": "#/components/schemas/SuggestedChange"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "failure_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FallbackReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "not_covered": {
+      "default": false,
+      "title": "Not Covered",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "changes"
+    ],
+    "title": "ChangeResponse",
+    "type": "object"
+   },
    "Constraints": {
     "additionalProperties": false,
     "description": "Hard limits from the user. The plan never goes beyond them.",
@@ -86,6 +143,75 @@
     "title": "DayPlan",
     "type": "object"
    },
+   "ExtractRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "courses": {
+      "items": {
+       "$ref": "#/components/schemas/KnownCourse"
+      },
+      "maxItems": 200,
+      "title": "Courses",
+      "type": "array"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/KnownTask"
+      },
+      "maxItems": 200,
+      "title": "Tasks",
+      "type": "array"
+     },
+     "text": {
+      "maxLength": 200000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "written_on": {
+      "format": "date",
+      "title": "Written On",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "written_on"
+    ],
+    "title": "ExtractRequest",
+    "type": "object"
+   },
+   "ExtractResponse": {
+    "properties": {
+     "failure_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FallbackReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FoundItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "partly_read": {
+      "default": false,
+      "title": "Partly Read",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "ExtractResponse",
+    "type": "object"
+   },
    "FallbackReason": {
     "description": "Why the plan is the baseline although the model was asked.",
     "enum": [
@@ -96,6 +222,98 @@
     ],
     "title": "FallbackReason",
     "type": "string"
+   },
+   "FoundItem": {
+    "description": "A suggestion. Whatever the text does not say is None.",
+    "properties": {
+     "course_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Course Id"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "flags": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewFlag"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "quote": {
+      "title": "Quote",
+      "type": "string"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TaskType"
+     }
+    },
+    "required": [
+     "quote",
+     "title",
+     "type",
+     "course_id",
+     "task_id",
+     "date",
+     "time",
+     "location",
+     "flags"
+    ],
+    "title": "FoundItem",
+    "type": "object"
    },
    "HTTPValidationError": {
     "properties": {
@@ -108,6 +326,68 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "KnownCourse": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "minimum": 1.0,
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "KnownCourse",
+    "type": "object"
+   },
+   "KnownTask": {
+    "additionalProperties": false,
+    "description": "A task the user already has: the text may move its date.",
+    "properties": {
+     "course": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Course",
+      "type": "string"
+     },
+     "due_at": {
+      "format": "date-time",
+      "title": "Due At",
+      "type": "string"
+     },
+     "id": {
+      "minimum": 1.0,
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TaskType"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "course",
+     "type",
+     "due_at"
+    ],
+    "title": "KnownTask",
     "type": "object"
    },
    "PlanRequest": {
@@ -126,6 +406,12 @@
       "format": "date",
       "title": "Start Date",
       "type": "string"
+     },
+     "studied_today_hours": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Studied Today Hours",
+      "type": "number"
      },
      "tasks": {
       "items": {
@@ -237,6 +523,12 @@
       "title": "Id",
       "type": "integer"
      },
+     "studied_hours": {
+      "default": 0,
+      "minimum": 0.0,
+      "title": "Studied Hours",
+      "type": "number"
+     },
      "title": {
       "maxLength": 200,
       "minLength": 1,
@@ -255,6 +547,79 @@
      "due_at"
     ],
     "title": "PlanTask",
+    "type": "object"
+   },
+   "ReviewFlag": {
+    "description": "What the user should check in an item, because code had to assume it.",
+    "enum": [
+     "relative_date",
+     "assumed_year",
+     "check_date",
+     "check_time",
+     "check_hours"
+    ],
+    "title": "ReviewFlag",
+    "type": "string"
+   },
+   "SuggestedChange": {
+    "description": "block and unblock have dates; weekly_hours has a weekday and hours.",
+    "properties": {
+     "dates": {
+      "items": {
+       "format": "date",
+       "type": "string"
+      },
+      "title": "Dates",
+      "type": "array"
+     },
+     "flags": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewFlag"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "hours": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hours"
+     },
+     "kind": {
+      "enum": [
+       "block",
+       "unblock",
+       "weekly_hours"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "quote": {
+      "title": "Quote",
+      "type": "string"
+     },
+     "weekday": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weekday"
+     }
+    },
+    "required": [
+     "quote",
+     "kind"
+    ],
+    "title": "SuggestedChange",
     "type": "object"
    },
    "TaskAssessment": {
@@ -449,6 +814,45 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/extract": {
+   "post": {
+    "description": "Tasks and exams the text announces, as suggestions for the user to check.",
+    "operationId": "extract_extract_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExtractRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExtractResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Extract"
+   }
+  },
   "/health": {
    "get": {
     "operationId": "health_health_get",
@@ -508,6 +912,45 @@
      }
     },
     "summary": "Plan"
+   }
+  },
+  "/suggest-change": {
+   "post": {
+    "description": "The change of free study time that the text asks for. It is not applied.",
+    "operationId": "suggest_change_suggest_change_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Suggest Change"
    }
   }
  }

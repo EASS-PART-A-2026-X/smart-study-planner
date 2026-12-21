@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, field_validator
 
 from app import db
-from app.ai_client import AIClientDep, AIServiceBadOutput, AIServiceUnavailable
+from app.ai_client import AIClientDep, ai_errors
 from app.ai_contract import (
     Constraints,
     FallbackReason,
@@ -24,7 +24,7 @@ from app.ai_contract import (
 )
 from app.auth import CurrentUser
 from app.models import StudyConstraints, StudyPlan, TaskType, User
-from app.queries import user_tasks
+from app.queries import study_minutes, user_tasks
 
 MAX_TASKS = 500  # the AI service's limit; the most urgent tasks go first
 
@@ -69,6 +69,15 @@ def constraints_of(row: StudyConstraints) -> ConstraintsBody:
         blocked_dates=row.blocked_dates,
         note=row.note,
     )
+
+
+def saved_constraints(session: db.Session, user: User) -> ConstraintsBody:
+    row = session.get(StudyConstraints, user.id)
+    if row is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Set your free study hours first."
+        )
+    return constraints_of(row)
 
 
 @router.get("/constraints", response_model=ConstraintsPublic)
@@ -132,12 +141,7 @@ class PlanPublic(BaseModel):
 
 def plan_request(session: db.Session, user: User, today: date) -> PlanRequest:
     """Everything the AI service needs, from the user's data as it is now."""
-    row = session.get(StudyConstraints, user.id)
-    if row is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Set your free study hours first."
-        )
-    limits = constraints_of(row)
+    limits = saved_constraints(session, user)
     tasks = sorted(
         user_tasks(session, user, include_done=False), key=lambda t: t.due_at
     )
@@ -154,16 +158,31 @@ def plan_request(session: db.Session, user: User, today: date) -> PlanRequest:
                 type=task.type,
                 due_at=task.due_at,
                 estimated_hours=task.estimated_hours,
+                studied_hours=task.studied_minutes / 60,
             )
             for task in tasks[:MAX_TASKS]
         ],
         note=limits.note,
+        studied_today_hours=sum(study_minutes(session, user, today).values()) / 60,
     )
 
 
 def inputs(request: dict) -> dict:
-    """What a plan depends on, apart from its first day."""
-    return {key: value for key, value in request.items() if key != "start_date"}
+    """What makes a plan outdated when it changes, apart from its first day.
+
+    Study time is left out on purpose: studying is following the plan, so it
+    must not mark the plan as outdated. The next plan still counts it.
+    """
+    kept = {
+        key: value
+        for key, value in request.items()
+        if key not in ("start_date", "studied_today_hours")
+    }
+    kept["tasks"] = [
+        {key: value for key, value in task.items() if key != "studied_hours"}
+        for task in request["tasks"]
+    ]
+    return kept
 
 
 def plan_public(row: StudyPlan, outdated: bool) -> PlanPublic:
@@ -216,16 +235,8 @@ def make_plan(
     request = plan_request(session, user, today)
     # The slow AI call comes before any write, so no database lock is held
     # while the model thinks.
-    try:
+    with ai_errors():
         answer = ai.make_plan(request)
-    except AIServiceUnavailable as exc:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, detail="AI service returned invalid output"
-        ) from exc
     row = session.get(StudyPlan, user.id) or StudyPlan(user_id=user.id)
     row.created_at = datetime.now().replace(microsecond=0)
     row.request = request.model_dump(mode="json")
