@@ -10,16 +10,16 @@ TYPES = ["exam", "submission", "online_quiz", "homework", "project"]
 STATUSES = ["todo", "in_progress", "done"]
 FINISHED = ("done", "past")  # no more work needed: sorted last, folded away
 
-# One pastel per course, the same on every screen. After eight courses they repeat.
+# One very light pastel per course, the same on every screen. After eight courses they repeat.
 COURSE_COLORS = [
-    "#F9C9DA",  # pink
-    "#BFE1F6",  # light blue
-    "#FBE7A2",  # yellow
-    "#C6E9D3",  # mint
-    "#DACFF3",  # lavender
-    "#FCD3B6",  # peach
-    "#BCE6E4",  # aqua
-    "#EBCDEB",  # lilac
+    "#FCE4EC",  # pink
+    "#DFF0FA",  # light blue
+    "#FDF3D0",  # yellow
+    "#E2F4E9",  # mint
+    "#ECE7F9",  # lavender
+    "#FEE9DA",  # peach
+    "#DEF2F2",  # aqua
+    "#F5E6F5",  # lilac
 ]
 
 # Every ASCII punctuation mark, prefixed with a backslash.
@@ -44,7 +44,7 @@ def color_css() -> str:
         f'.{name}, [class*="st-key-{name}-"] {{ --course: {color}; }}'
         for name, color in [
             *((f"c{n}", color) for n, color in enumerate(COURSE_COLORS)),
-            ("cx", "#EFE8DA"),  # a course that no longer has this name
+            ("cx", "#F6F3EC"),  # a course that no longer has this name
         ]
     )
 
