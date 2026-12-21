@@ -74,10 +74,12 @@ PLAN = {
 @pytest.fixture
 def backend():
     with respx.mock(base_url=BACKEND_URL, assert_all_called=False) as mock:
+        nothing = {"running": None, "minutes": 0, "tasks": []}
+        mock.get("/study/today").mock(return_value=httpx.Response(200, json=nothing))
         yield mock
 
 
-def my_plan(backend, constraints=SAVED, plan=PLAN) -> AppTest:
+def my_plan(backend, constraints=SAVED, plan=PLAN, courses=()) -> AppTest:
     """A logged-in user on the My plan page."""
     backend.get("/constraints").mock(return_value=httpx.Response(200, json=constraints))
     if plan is None:
@@ -85,7 +87,7 @@ def my_plan(backend, constraints=SAVED, plan=PLAN) -> AppTest:
     else:
         answer = httpx.Response(200, json=plan)
     backend.get("/plan").mock(return_value=answer)
-    backend.get("/courses").mock(return_value=httpx.Response(200, json=[]))
+    backend.get("/courses").mock(return_value=httpx.Response(200, json=list(courses)))
     backend.get("/tasks").mock(return_value=httpx.Response(200, json=[]))
     at = AppTest.from_file(APP, default_timeout=30)
     at.session_state["token"] = TOKEN
@@ -136,7 +138,7 @@ def test_the_plan_shows_the_week_as_day_cards(backend):
     at = my_plan(backend)
     cards = week(at)
 
-    assert primary(at) == ["Update study plan"]
+    assert primary(at) == []  # up to date, so nothing asks to be clicked
     assert cards.count('class="plan-day') == 7
     assert "Sheet 3" in cards and "Automata" in cards and "2 hours" in cards
     assert "Free: 2 hours" in cards
@@ -213,8 +215,32 @@ def test_opening_a_task_shows_the_full_breakdown(backend):
 def test_an_outdated_plan_has_one_update_button_next_to_the_note(backend):
     at = my_plan(backend, plan=PLAN | {"outdated": True})
 
-    assert "The plan is out of date" in text(at)
+    assert "changed since this plan was made" in text(at)
     assert primary(at) == ["Update study plan"]  # in the note, not twice
+    assert "plan-again" not in [b.key for b in at.button]
+
+
+def test_an_up_to_date_plan_can_be_planned_again_from_its_details(backend):
+    build = backend.post("/plan").mock(return_value=httpx.Response(200, json=PLAN))
+    at = my_plan(backend)
+    assert not build.called
+
+    at.button(key="plan-again").click().run()
+
+    assert build.call_count == 1
+    assert at.success[0].value == "Your study plan is ready."
+
+
+def test_each_block_has_its_courses_color(backend):
+    other = SHEET | {"task_id": 2, "course": "Renamed since"}
+    at = my_plan(
+        backend,
+        plan=PLAN | {"days": [day(0, 4, [SHEET, other])] + PLAN["days"][1:]},
+        courses=[{"id": 5, "name": "Automata"}, {"id": 3, "name": "Statistics"}],
+    )
+
+    assert "plan-block c1" in week(at)  # the second course that was added
+    assert "plan-block cx" in week(at)  # an unknown name is neutral, not a crash
 
 
 @pytest.mark.parametrize(
@@ -242,9 +268,12 @@ def test_who_built_the_plan_is_in_the_details(backend, source, reason, expected)
 
 
 def test_creating_a_plan_waits_long_enough_and_shows_it(backend):
-    build = backend.post("/plan").mock(return_value=httpx.Response(200, json=PLAN))
+    def built(request):
+        backend.get("/plan").mock(return_value=httpx.Response(200, json=PLAN))
+        return httpx.Response(200, json=PLAN)
+
+    build = backend.post("/plan").mock(side_effect=built)
     at = my_plan(backend, plan=None)
-    backend.get("/plan").mock(return_value=httpx.Response(200, json=PLAN))
 
     at.button(key="build-plan").click().run()
 
@@ -282,7 +311,7 @@ def test_a_failed_update_keeps_the_saved_plan(
     backend.post("/plan").mock(
         return_value=httpx.Response(status, json={"detail": detail})
     )
-    at = my_plan(backend)
+    at = my_plan(backend, plan=PLAN | {"outdated": True})
 
     at.button(key="build-plan").click().run()
 
@@ -361,7 +390,7 @@ def test_the_plan_page_in_hebrew(backend):
         1, "Sheet 3", "shortfall", needed_hours=10, planned_hours=7.5,
         missing_hours=2.5,
     )  # fmt: skip
-    at = my_plan(backend, plan=PLAN | {"tasks": [short]})
+    at = my_plan(backend, plan=PLAN | {"tasks": [short], "outdated": True})
     at.button_group(key="lang-picker").set_value("he").run()
 
     assert at.button_group(key="page").options == [

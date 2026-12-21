@@ -169,6 +169,37 @@ def test_a_finished_task_has_no_timer(client, fields):
     assert client.post("/study/start", json={"task_id": finished}).status_code == 409
 
 
+def test_study_time_can_be_added_without_the_timer(client, clock, task):
+    running = client.post("/study/start", json={"task_id": task}).json()
+    clock(90)
+    added = client.post("/study/sessions", json={"task_id": task, "minutes": 75})
+    assert added.status_code == 201
+    assert added.json() == {
+        "id": added.json()["id"],
+        "task_id": task,
+        "title": "Sheet 3",
+        "course": "Algorithms",
+        "started_at": "2026-11-01T11:30:00",
+        "minutes": 75,
+    }
+    now = client.get("/study/today").json()
+    assert (now["running"], now["minutes"]) == (running, 75)  # the timer goes on
+    assert client.get(f"/tasks/{task}").json()["studied_minutes"] == 75
+
+
+def test_study_time_can_be_added_to_a_finished_task(client, task):
+    client.patch(f"/tasks/{task}", json={"status": "done"})
+    body = {"task_id": task, "minutes": 30}
+    assert client.post("/study/sessions", json=body).status_code == 201
+
+
+@pytest.mark.parametrize("minutes", [0, -5, 721, None, 1.5])
+def test_added_study_time_must_be_a_real_length(client, task, minutes):
+    body = {"task_id": task, "minutes": minutes}
+    assert client.post("/study/sessions", json=body).status_code == 422
+    assert client.get("/study/today").json()["minutes"] == 0
+
+
 def test_a_session_can_be_deleted_running_or_not(client, clock, task):
     saved = study(client, clock, task, 0, 30)
     running = client.post("/study/start", json={"task_id": task}).json()
@@ -197,6 +228,9 @@ def test_study_time_is_private(client, clock, task, make_client, anon):
 
     assert other.post("/study/start", json={"task_id": task}).status_code == 404
     assert other.get(f"/tasks/{task}/sessions").status_code == 404
+    body = {"task_id": task, "minutes": 5}
+    assert other.post("/study/sessions", json=body).status_code == 404
+    assert anon.post("/study/sessions", json=body).status_code == 401
     assert other.delete(f"/study/sessions/{saved['id']}").status_code == 404
     assert other.get("/study/today").json()["minutes"] == 0
     assert anon.get("/study/today").status_code == 401

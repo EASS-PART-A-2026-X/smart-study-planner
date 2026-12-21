@@ -21,6 +21,7 @@ TOKEN = "test-token"
 AUTOMATA = {"id": 1, "name": "Automata"}
 ME = {"id": 1, "email": "student@example.com", "language": "en"}
 STATISTICS = {"id": 2, "name": "Statistics"}
+NOTHING = {"running": None, "minutes": 0, "tasks": []}
 
 
 def task(task_id, title, course=AUTOMATA, type="homework", days=3, **fields):
@@ -38,6 +39,7 @@ def task(task_id, title, course=AUTOMATA, type="homework", days=3, **fields):
         "link": None,
         "location": None,
         "notes": None,
+        "studied_minutes": 0,
     }
     return base | fields
 
@@ -45,6 +47,9 @@ def task(task_id, title, course=AUTOMATA, type="homework", days=3, **fields):
 @pytest.fixture
 def backend():
     with respx.mock(base_url=BACKEND_URL, assert_all_called=False) as mock:
+        # No plan and no study time, unless a test says otherwise.
+        mock.get("/plan").mock(return_value=httpx.Response(404, json={"detail": ""}))
+        mock.get("/study/today").mock(return_value=httpx.Response(200, json=NOTHING))
         yield mock
 
 
@@ -141,7 +146,7 @@ def test_sign_up_validation_error_is_shown_in_words(backend):
 # ---- The two views ----
 
 
-def test_urgency_view_is_numbered_in_the_backends_order(backend):
+def test_urgency_view_keeps_the_backends_order(backend):
     at = logged_in(
         backend,
         [AUTOMATA, STATISTICS],
@@ -151,8 +156,8 @@ def test_urgency_view_is_numbered_in_the_backends_order(backend):
         ],
     )
     first, second = at.expander[0].label, at.expander[1].label
-    assert "01" in first and "Lab report" in first and "overdue 2 days" in first
-    assert "02" in second and "Quiz 2" in second and "tomorrow" in second
+    assert "Lab report" in first and "overdue 2 days" in first
+    assert "Quiz 2" in second and "tomorrow" in second
 
 
 def test_welcome_message_before_the_first_course(backend):
@@ -436,7 +441,7 @@ def test_hebrew_lines_keep_english_parts_in_order(backend):
     label = at.expander[0].label
     # Every separator carries right-to-left marks, so "Quiz 2" and "Statistics"
     # stay separate parts in the order they were written.
-    assert label.count("\u200f  ·  \u200f") == 4
+    assert label.count("\u200f  ·  \u200f") == 1
     assert label.index("Quiz 2") < label.index("Statistics")
 
 

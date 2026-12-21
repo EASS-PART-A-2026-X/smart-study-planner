@@ -10,14 +10,15 @@ toolbarMode = "viewer"  # hide the developer menu (Deploy, rerun settings)
 
 [theme]
 base = "light"
-primaryColor = "#B08D57"             # gold: buttons, links, the active view
+primaryColor = "#D4AF37"             # gold: buttons, links, the active view
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F8F5EF" # warm ivory: inputs and cards
 textColor = "#2A2723"
 borderColor = "#E9E1D1"              # thin warm lines instead of grey boxes
-linkColor = "#B08D57"
+linkColor = "#8A6A00"                 # darker, to be readable as text
+yellowTextColor = "#8A6A00"           # "today" and "tomorrow"
 greenBackgroundColor = "#F8F5EF"     # success messages: the cream of a hovered row
-greenTextColor = "#7A5C2E"           # dark gold, readable on cream
+greenTextColor = "#6B5300"           # dark gold, readable on cream
 # Jost has no Hebrew letters; the browser shows Hebrew in its own sans-serif font.
 # (Streamlit accepts only one font URL here.)
 font = "Jost:https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap"

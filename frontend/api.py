@@ -12,6 +12,10 @@ TIMEOUT = httpx.Timeout(10.0, connect=2.0)
 # 30 s each, so the browser waits longer: the backend, not this page, should be
 # the one to report a slow AI service.
 PLAN_TIMEOUT = httpx.Timeout(100.0, connect=2.0)
+# Loading the certificates takes about 0.3 s, so it is done once and not in every
+# request. A shared httpx.Client would do it too, but would also share cookies
+# between users.
+TLS = httpx.create_ssl_context()
 NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.UnsupportedProtocol)
 
 
@@ -36,6 +40,24 @@ class Task(TypedDict):
     link: str | None
     location: str | None
     notes: str | None
+    studied_minutes: int  # the sum of its study sessions
+
+
+class StudySession(TypedDict):
+    """Study time on one task (StudySessionPublic)."""
+
+    id: int
+    task_id: int
+    title: str
+    course: str
+    started_at: str
+    minutes: int | None  # None while the timer is running
+
+
+class StudyToday(TypedDict):
+    running: StudySession | None
+    minutes: int
+    tasks: list[dict]  # task_id, title, course, minutes
 
 
 class CourseTasks(TypedDict):
@@ -147,7 +169,7 @@ def _detail(response: httpx.Response) -> object:
 def _request(method: str, path: str, **kwargs) -> httpx.Response:
     kwargs.setdefault("timeout", TIMEOUT)
     try:
-        response = httpx.request(method, f"{BACKEND_URL}{path}", **kwargs)
+        response = httpx.request(method, f"{BACKEND_URL}{path}", verify=TLS, **kwargs)
     except NOT_SENT as exc:
         raise BackendUnavailable(
             f"Cannot reach the backend at {BACKEND_URL}. "
@@ -255,6 +277,27 @@ class Backend:
 
     def delete_task(self, task_id: int) -> None:
         self._call("DELETE", f"/tasks/{task_id}")
+
+    def study_today(self) -> StudyToday:
+        return _json(self._call("GET", "/study/today"))
+
+    def start_timer(self, task_id: int) -> StudySession:
+        return _json(self._call("POST", "/study/start", json={"task_id": task_id}))
+
+    def stop_timer(self, minutes: int | None = None) -> StudySession:
+        """Stop and save. `minutes` corrects the length of a forgotten timer."""
+        body = {} if minutes is None else {"minutes": minutes}
+        return _json(self._call("POST", "/study/stop", json=body))
+
+    def add_study_time(self, task_id: int, minutes: int) -> StudySession:
+        body = {"task_id": task_id, "minutes": minutes}
+        return _json(self._call("POST", "/study/sessions", json=body))
+
+    def task_sessions(self, task_id: int) -> list[StudySession]:
+        return _json(self._call("GET", f"/tasks/{task_id}/sessions"))
+
+    def delete_session(self, session_id: int) -> None:
+        self._call("DELETE", f"/study/sessions/{session_id}")
 
     def get_constraints(self) -> Constraints:
         return _json(self._call("GET", "/constraints"))

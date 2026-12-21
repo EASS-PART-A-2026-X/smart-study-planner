@@ -1,8 +1,8 @@
 """The study timer: sessions of study time on one task.
 
 A session is running until it is stopped, and then keeps its length in whole
-minutes. Its day is the day it started. Study time is what the user measured;
-it is not a claim that the work is finished.
+minutes. Its day is the day it started. The timer is optional: study time can
+also be added by hand. Neither is a claim that the work is finished.
 """
 
 from datetime import datetime
@@ -44,6 +44,15 @@ class StudyStop(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     minutes: int | None = Field(default=None, ge=0, le=MAX_MINUTES)
+
+
+class StudyLog(BaseModel):
+    """Study time added by hand, for today."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: int
+    minutes: int = Field(ge=1, le=MAX_MINUTES)
 
 
 class StudySessionPublic(BaseModel):
@@ -144,6 +153,25 @@ def stop(
     session.add(row)
     session.commit()
     return session_public(row, session.get(Task, row.task_id))
+
+
+@router.post(
+    "/study/sessions",
+    response_model=StudySessionPublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_session(
+    body: StudyLog, session: db.SessionDep, user: CurrentUser, now: NowDep
+) -> StudySessionPublic:
+    """Add study time without the timer. A finished task accepts it too: the last
+    hours are often entered after the work is done."""
+    task = own_task(session, user, body.task_id)
+    row = StudySession(
+        user_id=user.id, task_id=task.id, started_at=now, minutes=body.minutes
+    )
+    session.add(row)
+    session.commit()
+    return session_public(row, task)
 
 
 @router.get("/study/today", response_model=StudyToday)
