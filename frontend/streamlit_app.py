@@ -54,6 +54,25 @@ st.html(
     """
 )
 
+# Jost has no Hebrew letters, so they come from Assistant, a light font that suits it.
+# Its faces are added to the name "Jost" for these characters only, which reaches every
+# widget without overriding any style. In Hebrew the digits come from it too: Jost's
+# are heavier and looked bold between Hebrew words.
+ASSISTANT = "https://fonts.gstatic.com/s/assistant/v24/2sDcZGJYnIjSi6H75xkz"
+FACES = [("amW5O7w", "U+0590-05FF, U+20AA, U+FB1D-FB4F")]
+if is_rtl():
+    FACES.append(("aGW5", "U+0030-0039"))
+st.html(
+    "<style>"
+    + "".join(
+        f"@font-face {{ font-family: Jost; font-weight: {weight}; font-display: swap;"
+        f" src: url({ASSISTANT}{name}.woff2) format('woff2'); unicode-range: {chars}; }}"
+        for name, chars in FACES
+        for weight in (300, 400, 500, 600)
+    )
+    + "</style>"
+)
+
 if is_rtl():
     # Hebrew reads right to left: the page and every dialog. The brand name stays
     # in English, and e-mail addresses and links stay left to right.
@@ -66,6 +85,9 @@ if is_rtl():
              course name would sit on the left of a Hebrew card. */
           [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {
             text-align: right; }
+          /* Assistant is lighter than Jost, so titles need one more step to stand out. */
+          .today-title, .today-head > :first-child, .plan-head,
+          [class*="-row-"] summary p > strong:first-child { font-weight: 600 !important; }
           /* Dates and times keep their digit order (27/10/2026, 09:00). */
           [data-testid="stDateInputField"], [data-testid="stTimeInputTimeDisplay"] {
             direction: ltr;

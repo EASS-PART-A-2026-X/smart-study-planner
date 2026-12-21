@@ -534,7 +534,7 @@ frontend/
   labels.py        names, course colors and due-date wording
   texts.py         every interface text in English and Hebrew, and the current language
   api.py           every HTTP call to the backend, with user-facing error messages
-  .streamlit/config.toml  theme: white and gold, Jost font, round buttons, 20 px base size
+  .streamlit/config.toml  theme: white and gold, Jost font (Assistant for Hebrew), round buttons, 20 px base size
   Dockerfile
 ai-service/
   app/
