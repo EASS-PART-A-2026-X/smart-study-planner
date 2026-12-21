@@ -6,6 +6,7 @@ AI service publishes. Class names match the AI service's, so the schemas can be
 compared by name.
 """
 
+import math
 from datetime import date, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -60,6 +61,7 @@ class PlanTask(BaseModel):
     type: TaskType
     due_at: NaiveDatetime
     estimated_hours: float | None = Field(default=None, gt=0, le=1000)
+    studied_hours: float = Field(default=0, ge=0)
 
 
 class PlanRequest(BaseModel):
@@ -67,6 +69,18 @@ class PlanRequest(BaseModel):
     constraints: Constraints
     tasks: list[PlanTask] = Field(max_length=500)
     note: str = Field(default="", max_length=500)
+    studied_today_hours: float = Field(default=0, ge=0)
+
+    def free_on(self, day: date) -> float:
+        """The user's free hours that day; today, only what is left after the
+        time already studied, in whole half hours."""
+        if day in self.constraints.blocked_dates:
+            return 0
+        free = self.constraints.weekly_hours.on(day)
+        if day == self.start_date:
+            left = max(0, free - self.studied_today_hours)
+            free = math.floor(round(left * 2, 9)) / 2
+        return free
 
 
 # ---- What the backend accepts back ----
@@ -128,8 +142,6 @@ def answer_problems(sent: PlanRequest, answer: PlanResponse) -> list[str]:
     """
     problems = []
     tasks = {task.id: task for task in sent.tasks}
-    blocked = set(sent.constraints.blocked_dates)
-    hours = sent.constraints.weekly_hours
 
     if answer.start_date != sent.start_date:
         problems.append("the plan starts on another day")
@@ -138,7 +150,7 @@ def answer_problems(sent: PlanRequest, answer: PlanResponse) -> list[str]:
     if dates != expected:
         problems.append("the days are not the seven days from the start date")
     for day in answer.days:
-        free = 0 if day.date in blocked else hours.on(day.date)
+        free = sent.free_on(day.date)
         planned = sum(block.hours for block in day.blocks)
         if day.free_hours != free:
             problems.append(f"{day.date}: free hours differ from the user's")

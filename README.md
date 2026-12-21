@@ -92,17 +92,31 @@ Sending a field that does not fit the task's type returns `422`.
 | `GET /tasks/{id}` | one task | 200 | 404 |
 | `PATCH /tasks/{id}` | change only the fields sent; `null` clears an optional field | 200 | 404, 422 |
 | `DELETE /tasks/{id}` | delete a task | 204 | 404 |
+| `POST /study/start` | start the study timer with `{"task_id"}` | 201 | 404, 409 one is already running, or the task is finished, 422 |
+| `POST /study/stop` | stop it and save the session; `{"minutes"}` corrects its length | 200 | 409 none is running, longer than the timer ran, or over 12 hours without `minutes`, 422 |
+| `GET /study/today` | the running timer, and today's study minutes by task | 200 | |
+| `GET /tasks/{id}/sessions` | a task's study sessions, the latest first | 200 | 404 |
+| `DELETE /study/sessions/{id}` | delete a session, or cancel the running timer | 204 | 404 |
 | `GET /constraints` | the user's free hours per weekday, blocked dates and note; `saved: false` before the first save | 200 | |
 | `PUT /constraints` | replace them | 200 | 422 |
 | `POST /plan` | build a new study plan now, through the AI service, and save it | 200 | 409 no constraints yet, 502, 503 |
 | `GET /plan` | the saved plan, with `outdated` | 200 | 404 no plan yet |
 
-All course, task, constraint and plan routes need a token and answer `401` without one.
+All course, task, study, constraint and plan routes need a token and answer `401` without one.
 
 **Urgency:** open tasks first, nearest `due_at` first (an overdue open task comes first); done tasks and past exams last.
 Both list views accept `?include_done=false` to hide done tasks and past exams.
 
 Interactive documentation is served at `/docs` while the server runs.
+
+### Study time
+
+A study session is running until it is stopped, and then keeps its length in whole minutes. It belongs to the day it started. Every task in the answers has `studied_minutes`, the sum of its stopped sessions. Study time is measured time, not a claim that the work is finished: only the user marks a task as done.
+
+- One timer runs at a time for each user. A unique index in the database enforces it, so two tabs cannot start two timers.
+- The length can be shortened when stopping, but not made longer than the time that passed. A timer that ran for more than 12 hours was probably forgotten, so the user is asked for the length and nothing is guessed.
+- Deleting a task deletes its sessions.
+- Times are local, like due dates: in the night the clock changes, a running session can be an hour off, and is never negative.
 
 ### The study plan
 
@@ -115,12 +129,12 @@ browser -> frontend -> backend  --POST /plan-->  ai-service
 
 **Constraints** are the user's hard limits: free hours for each day of the week (0 to 16, in half hours), dates with no study time, and an optional note (up to 500 characters, such as "keep Thursday light") that guides the model but cannot change the limits.
 
-**`POST /plan`** reads the user's unfinished tasks (done tasks and past exams are left out) and constraints, sends them to the AI service with today as the first day, and saves the answer as the user's one current plan. It runs only when the user asks. **`GET /plan`** never calls the AI service; its `outdated` is `true` once a task, the constraints or the note changed since the plan was made, or once the plan's first day has passed. Each block and task in the answer carries the title and course it had when the plan was made.
+**`POST /plan`** reads the user's unfinished tasks (done tasks and past exams are left out) and constraints, sends them to the AI service with today as the first day, and saves the answer as the user's one current plan. It runs only when the user asks. **`GET /plan`** never calls the AI service; its `outdated` is `true` once a task, the constraints or the note changed since the plan was made, or once the plan's first day has passed. Studying does not make it outdated, since that is following the plan; the next plan counts the study time and plans only what is left. Each block and task in the answer carries the title and course it had when the plan was made.
 
 **The backend checks the AI answer itself before saving it**, because only the backend writes data. The answer must match the backend's own copy of the contract (`app/ai_contract.py`), and then:
 
 - start on the day that was sent and list exactly the seven days from it;
-- give each day the user's own free hours (none on a blocked date), and plan no more than that;
+- give each day the user's own free hours (none on a blocked date, and today only what is left after the time already studied), and plan no more than that;
 - have blocks that add up to the planned hours, each with hours, each for a task that was sent, and each before that task's due day;
 - assess every task that was sent exactly once.
 
@@ -313,7 +327,7 @@ uv run ruff check .
 | GET | `/health` | `{"status": "ok"}` |
 | POST | `/plan` | a 7-day plan and an assessment of each task |
 
-The request has a `start_date`, the user's `constraints` (`weekly_hours` from `sunday` to `saturday`, 0 to 16 in half hours, and `blocked_dates` with no study time) and the `tasks` (`id`, `title`, `course`, `type`, `due_at` in local time, optional `estimated_hours`). Unknown fields, duplicate task ids and times with a time zone are rejected with `422`.
+The request has a `start_date`, the user's `constraints` (`weekly_hours` from `sunday` to `saturday`, 0 to 16 in half hours, and `blocked_dates` with no study time) and the `tasks` (`id`, `title`, `course`, `type`, `due_at` in local time, optional `estimated_hours`, `studied_hours` so far). `studied_today_hours` is all the study time of the first day. Unknown fields, duplicate task ids and times with a time zone are rejected with `422`.
 
 ```bash
 curl -s localhost:8001/plan -H "content-type: application/json" -d '{
@@ -334,6 +348,7 @@ Each entry in a day's `blocks` is **hours allocated to one task on that day, not
 
 - A day's free hours come only from the constraints, and no day is planned beyond them.
 - A task is worked on only on days before its due date. Only the date counts: the due day is never planned, even for a task due at 23:59, so the plan aims to finish a day early and can report a shortfall for a task that could still be finished on the day itself.
+- Time already studied is not planned again: it comes off the task's estimate, and today's study time comes off today's free hours. A task whose estimate is used up needs 0 hours, and stays in the plan until the user marks it done.
 - Estimates are rounded up to half hours. They are estimates: the plan reports how much fits, not that the work will take exactly that long.
 - **Slack** is the free time before a task's due date minus the hours it needs. The next half hour always goes to the task with the least slack, so a long task due on Friday can come before a short one due on Thursday.
 - When not everything fits, the plan keeps the largest possible number of tasks on time (the Moore-Hodgson rule) and reports the missing hours of the others. Nothing is hidden or silently dropped.
@@ -382,6 +397,7 @@ backend/
     db.py          database engine and per-request session
     ordering.py    the urgency and by-course views
     queries.py     a user's courses and tasks, for the task routes and the plan
+    study.py       the study timer: start, stop, today, sessions
     planning.py    constraints and plan routes; what is sent and when a plan is outdated
     ai_contract.py the backend's copy of the AI service contract, and its checks on answers
     ai_client.py   the only HTTP client for the AI service: timeouts, errors, retries

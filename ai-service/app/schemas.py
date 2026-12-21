@@ -80,6 +80,8 @@ class PlanTask(Request):
     # the due day is never planned, even for a task due at 23:59.
     due_at: NaiveDatetime
     estimated_hours: float | None = Field(default=None, gt=0, le=1000)
+    # Already studied: only the rest of the estimate is planned.
+    studied_hours: float = Field(default=0, ge=0)
 
 
 class PlanRequest(Request):
@@ -88,6 +90,9 @@ class PlanRequest(Request):
     tasks: list[PlanTask] = Field(max_length=500)
     # Guides the model's arrangement of the week. It cannot change the constraints.
     note: str = Field(default="", max_length=500)
+    # Studied on the first day before this plan, on any task: it uses up that
+    # day's free hours, so the same hours are not planned twice.
+    studied_today_hours: float = Field(default=0, ge=0)
 
     @field_validator("tasks")
     @classmethod
@@ -158,7 +163,8 @@ class Assessment(StrEnum):
 class TaskAssessment(BaseModel):
     task_id: int
     assessment: Assessment
-    # The estimate rounded up to half hours; None when there is no estimate.
+    # The estimate minus the hours studied, rounded up to half hours (0 when it is
+    # used up); None when there is no estimate.
     needed_hours: float | None
     # Free hours from the start up to the day before the due date, ignoring the
     # other tasks; slack is free_hours_before_due minus needed_hours.

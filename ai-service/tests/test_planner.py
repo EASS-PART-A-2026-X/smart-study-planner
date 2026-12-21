@@ -58,6 +58,56 @@ def test_estimates_are_rounded_up_to_half_hours():
     assert hours_by_day(plan, 1)[0] == 1.5
 
 
+def test_only_the_hours_that_are_left_are_planned():
+    plan = make_plan(
+        request(
+            [
+                task(1, day(5), 4) | {"studied_hours": 2.8},  # 1.2 h left: 1.5 h
+                task(2, day(5), 2) | {"studied_hours": 2},
+                task(3, day(5), 2) | {"studied_hours": 9},  # took longer than planned
+            ]
+        )
+    )
+
+    result = assessed(plan)
+    assert [result[i]["needed_hours"] for i in (1, 2, 3)] == [1.5, 0, 0]
+    assert [result[i]["planned_hours"] for i in (1, 2, 3)] == [1.5, 0, 0]
+    assert plan.all_fit
+
+
+def test_study_time_can_turn_a_shortfall_into_a_fit():
+    # Due Tuesday: 4 h are free before it, and the task needs 5.
+    short = make_plan(request([task(1, day(2), 5)]))
+    studied = make_plan(request([task(1, day(2), 5) | {"studied_hours": 1}]))
+
+    assert assessed(short)[1]["missing_hours"] == 1
+    assert assessed(studied)[1]["missing_hours"] == 0
+
+
+@pytest.mark.parametrize(
+    ("studied", "left"), [(0, 2), (0.1, 1.5), (0.5, 1.5), (1, 1), (2, 0), (5, 0)]
+)
+def test_hours_already_studied_today_are_not_free_again(studied, left):
+    body = request([task(1, day(20), 40)]).model_copy(
+        update={"studied_today_hours": studied}
+    )
+    plan = make_plan(body)
+
+    assert [d.free_hours for d in plan.days][:2] == [left, 2]  # only today changes
+    assert plan.days[0].planned_hours == left
+
+
+def test_the_model_may_not_plan_hours_that_were_already_studied():
+    body = request([task(1, day(5), 3) | {"studied_hours": 2}])
+    week = ProposedWeek.model_validate(
+        {"days": [{"date": day(0), "blocks": [{"task_id": 1, "hours": 2}]}]}
+    )
+
+    assert proposal_problems(body, make_plan(body), week) == [
+        "task 1 gets 2.0 h but needs 1.0 h"
+    ]
+
+
 def test_free_hours_follow_the_weekdays_and_blocked_dates():
     weekly = dict.fromkeys(WEEKDAYS, 3) | {"monday": 0, "friday": 1.5}
     plan = make_plan(

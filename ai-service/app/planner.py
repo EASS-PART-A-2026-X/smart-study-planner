@@ -3,6 +3,8 @@
 Hours are counted in half-hour units internally, so sums are exact integers.
 
 1. Free time per day comes only from the constraints (blocked dates have none).
+   Time already studied is not planned again: it comes off its task's estimate
+   and off the first day's free time.
 2. A task can be worked on only on days before its due date, whatever the time
    it is due: the due day itself is never planned, even for a task due at 23:59.
 3. If not every task fits, keep the largest number of tasks on time
@@ -42,6 +44,11 @@ HORIZON_DAYS = 56  # look 8 weeks ahead
 def to_units(hours: float) -> int:
     """Hours to half-hour units, rounded up: an estimate of 1.2 h needs 1.5 h."""
     return math.ceil(round(hours * 2, 9))
+
+
+def needed_units(task: PlanTask) -> int:
+    """What is left of the estimate after the hours already studied."""
+    return to_units(max(0, task.estimated_hours - task.studied_hours))
 
 
 def to_hours(units: int) -> float:
@@ -133,6 +140,8 @@ def make_plan(request: PlanRequest, week: ProposedWeek | None = None) -> PlanRes
     blocked = set(request.constraints.blocked_dates)
     hours = request.constraints.weekly_hours
     free = [0 if day in blocked else to_units(hours.on(day)) for day in days]
+    # Rounded so that a partly used half hour no longer counts as free.
+    free[0] = max(0, free[0] - to_units(request.studied_today_hours))
     before = [0]  # before[d]: free time in days 0 .. d - 1
     for units in free:
         before.append(before[-1] + units)
@@ -148,8 +157,7 @@ def make_plan(request: PlanRequest, week: ProposedWeek | None = None) -> PlanRes
         elif deadline > HORIZON_DAYS:
             assessments[task.id] = Assessment.LATER
         else:
-            need = to_units(task.estimated_hours)
-            candidates.append(Candidate(task, deadline, need))
+            candidates.append(Candidate(task, deadline, needed_units(task)))
 
     fits = fitting_ids(candidates, before)
     left = {c.task.id: c.need for c in candidates}
@@ -187,7 +195,7 @@ def make_plan(request: PlanRequest, week: ProposedWeek | None = None) -> PlanRes
                     task_id=task.id,
                     assessment=assessments[task.id],
                     needed_hours=(
-                        to_hours(to_units(task.estimated_hours))
+                        to_hours(needed_units(task))
                         if task.estimated_hours is not None
                         else None
                     ),

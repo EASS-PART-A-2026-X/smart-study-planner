@@ -3,15 +3,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
-from sqlmodel import Session, func, select
+from sqlmodel import Session, delete, func, select
 
-from app import auth, db, planning
+from app import auth, db, planning, study
 from app.auth import CurrentUser
 from app.models import (
     Course,
     CourseCreate,
     CoursePublic,
     CourseTasks,
+    StudySession,
     Task,
     TaskCreate,
     TaskPublic,
@@ -20,7 +21,7 @@ from app.models import (
     User,
 )
 from app.ordering import by_course, by_urgency
-from app.queries import public, user_courses, user_tasks
+from app.queries import own_course, own_task, public, user_courses, user_tasks
 
 
 @asynccontextmanager
@@ -33,6 +34,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Smart Study Planner", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(planning.router)
+app.include_router(study.router)
 
 
 def save(session: Session, row: Course | Task):
@@ -40,24 +42,6 @@ def save(session: Session, row: Course | Task):
     session.commit()
     session.refresh(row)
     return row
-
-
-# Another user's course or task answers 404, exactly like a missing one:
-# a 403 would confirm to a stranger that the id exists.
-
-
-def own_course(session: Session, user: User, course_id: int) -> Course:
-    course = session.get(Course, course_id)
-    if course is None or course.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Course not found")
-    return course
-
-
-def own_task(session: Session, user: User, task_id: int) -> Task:
-    task = session.get(Task, task_id)
-    if task is None or task.course.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Task not found")
-    return task
 
 
 def invalid(field: str, message: str) -> RequestValidationError:
@@ -163,12 +147,12 @@ def create_task(
     body: TaskCreate, session: db.SessionDep, user: CurrentUser
 ) -> TaskPublic:
     check_own_course(session, user, body.course_id)
-    return public(save(session, Task.model_validate(body)))
+    return public(session, save(session, Task.model_validate(body)))
 
 
 @app.get("/tasks/{task_id}", response_model=TaskPublic)
 def get_task(task_id: int, session: db.SessionDep, user: CurrentUser) -> TaskPublic:
-    return public(own_task(session, user, task_id))
+    return public(session, own_task(session, user, task_id))
 
 
 @app.patch("/tasks/{task_id}", response_model=TaskPublic)
@@ -191,10 +175,13 @@ def update_task(
         )
     check_own_course(session, user, checked.course_id)
     task.sqlmodel_update(checked.model_dump())
-    return public(save(session, task))
+    return public(session, save(session, task))
 
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: int, session: db.SessionDep, user: CurrentUser) -> None:
-    session.delete(own_task(session, user, task_id))
+    task = own_task(session, user, task_id)
+    # Its study sessions go first: they point at it.
+    session.exec(delete(StudySession).where(StudySession.task_id == task_id))
+    session.delete(task)
     session.commit()
