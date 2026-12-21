@@ -96,13 +96,22 @@ Sending a field that does not fit the task's type returns `422`.
 | `PUT /constraints` | replace them | 200 | 422 |
 | `POST /plan` | build a new study plan now, through the AI service, and save it | 200 | 409 no constraints yet, 502, 503 |
 | `GET /plan` | the saved plan, with `outdated` | 200 | 404 no plan yet |
+| `GET /calendar.ics` | upcoming exams and deadlines as a calendar file | 200 | 404 nothing to export, or an unknown task, 422 |
 
-All course, task, constraint and plan routes need a token and answer `401` without one.
+All course, task, constraint, plan and calendar routes need a token and answer `401` without one.
 
 **Urgency:** open tasks first, nearest `due_at` first (an overdue open task comes first); done tasks and past exams last.
 Both list views accept `?include_done=false` to hide done tasks and past exams.
 
 Interactive documentation is served at `/docs` while the server runs.
+
+### Calendar export
+
+`GET /calendar.ics` returns a file to import into Google Calendar, Outlook or Apple Calendar. It has the user's unfinished work that is still ahead: exams, submissions, online quizzes and projects. Homework is left out unless asked for: `?types=homework&types=exam` chooses types, and `?task_ids=3&task_ids=8` chooses exact tasks.
+
+- It is a copy made at that moment; the calendar does not follow later changes. Each task keeps the same event id (`UID`), so a calendar app can match it when a newer file is imported.
+- An event is a moment, with no end time, because the app does not know how long an exam takes.
+- Times are written in UTC, so each calendar shows them in its own time zone.
 
 ### The study plan
 
@@ -382,6 +391,7 @@ backend/
     db.py          database engine and per-request session
     ordering.py    the urgency and by-course views
     queries.py     a user's courses and tasks, for the task routes and the plan
+    calendar_export.py  exams and deadlines as an .ics file
     planning.py    constraints and plan routes; what is sent and when a plan is outdated
     ai_contract.py the backend's copy of the AI service contract, and its checks on answers
     ai_client.py   the only HTTP client for the AI service: timeouts, errors, retries

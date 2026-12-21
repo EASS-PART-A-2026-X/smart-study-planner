@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlmodel import Session, func, select
 
-from app import auth, db, planning
+from app import auth, calendar_export, db, planning
 from app.auth import CurrentUser
 from app.models import (
     Course,
@@ -33,6 +33,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Smart Study Planner", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(planning.router)
+app.include_router(calendar_export.router)
 
 
 def save(session: Session, row: Course | Task):
