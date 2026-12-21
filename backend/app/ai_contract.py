@@ -199,6 +199,7 @@ class ReviewFlag(StrEnum):
     ASSUMED_YEAR = "assumed_year"
     CHECK_DATE = "check_date"
     CHECK_TIME = "check_time"
+    CHECK_HOURS = "check_hours"
 
 
 class FoundItem(BaseModel):
@@ -247,4 +248,44 @@ def extract_problems(sent: ExtractRequest, answer: ExtractResponse) -> list[str]
             problems.append("a course or task that was not sent")
         if item.location and plain(item.location) not in text:
             problems.append("a location that is not in the text")
+    return problems
+
+
+# ---- POST /suggest-change: the free study time in the user's own words ----
+
+
+class ChangeRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    today: date
+    constraints: Constraints
+
+
+class SuggestedChange(BaseModel):
+    quote: str
+    kind: Literal["block", "unblock", "weekly_hours"]
+    dates: list[date]
+    weekday: str | None
+    hours: float | None
+    flags: list[ReviewFlag]
+
+
+class ChangeResponse(BaseModel):
+    changes: list[SuggestedChange]
+    not_covered: bool
+    failure_reason: FallbackReason | None = None
+
+
+def change_problems(sent: ChangeRequest, answer: ChangeResponse) -> list[str]:
+    """What is wrong with a well-formed answer. Whether the hours themselves are
+    allowed is checked when they are applied, by the same model as the form."""
+    text = plain(sent.text)
+    problems = []
+    for change in answer.changes:
+        if not plain(change.quote) or plain(change.quote) not in text:
+            problems.append("a quote that is not in the text")
+        if change.kind == "weekly_hours":
+            if change.weekday not in WEEKDAYS or change.hours is None:
+                problems.append("a change of hours without a weekday or hours")
+        elif not change.dates or min(change.dates) < sent.today:
+            problems.append("a change without dates, or in the past")
     return problems

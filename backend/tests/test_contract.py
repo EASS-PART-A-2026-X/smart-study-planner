@@ -13,6 +13,8 @@ from pathlib import Path
 from pydantic.json_schema import models_json_schema
 
 from app.ai_contract import (
+    ChangeRequest,
+    ChangeResponse,
     ExtractRequest,
     ExtractResponse,
     PlanRequest,
@@ -29,6 +31,8 @@ _, OUR_SCHEMA = models_json_schema(
         (PlanResponse, "serialization"),
         (ExtractRequest, "validation"),
         (ExtractResponse, "serialization"),
+        (ChangeRequest, "validation"),
+        (ChangeResponse, "serialization"),
     ],
     ref_template="#/components/schemas/{model}",
 )
@@ -43,6 +47,7 @@ SENT = (
     "ExtractRequest",
     "KnownCourse",
     "KnownTask",
+    "ChangeRequest",
 )
 READ = (
     "PlanResponse",
@@ -54,6 +59,8 @@ READ = (
     "ExtractResponse",
     "FoundItem",
     "ReviewFlag",
+    "ChangeResponse",
+    "SuggestedChange",
 )
 
 

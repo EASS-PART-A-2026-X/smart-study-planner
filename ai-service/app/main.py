@@ -17,6 +17,13 @@ from pydantic_ai import (
 )
 
 from app.agent import LIMITS, PlanDeps, plan_agent, user_prompt
+from app.changes import (
+    CHANGE_LIMITS,
+    ChangeDeps,
+    change_agent,
+    change_prompt,
+    suggested_change,
+)
 from app.planner import make_plan
 from app.reader import (
     EXTRACT_LIMITS,
@@ -27,6 +34,8 @@ from app.reader import (
     reader_prompt,
 )
 from app.schemas import (
+    ChangeRequest,
+    ChangeResponse,
     ExtractRequest,
     ExtractResponse,
     FallbackReason,
@@ -111,4 +120,22 @@ async def extract(body: ExtractRequest) -> ExtractResponse:
     return ExtractResponse(
         items=[found_item(body, item) for item in found.items],
         partly_read=partly_read,
+    )
+
+
+@app.post("/suggest-change")
+async def suggest_change(body: ChangeRequest) -> ChangeResponse:
+    """The change of free study time that the text asks for. It is not applied."""
+    proposed, reason = await ask(
+        "suggest-change",
+        change_agent,
+        change_prompt(body),
+        ChangeDeps(body),
+        CHANGE_LIMITS,
+    )
+    if proposed is None:
+        return ChangeResponse(changes=[], failure_reason=reason)
+    return ChangeResponse(
+        changes=[suggested_change(body, change) for change in proposed.changes],
+        not_covered=proposed.not_covered,
     )
