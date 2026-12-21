@@ -5,19 +5,24 @@ Routes see one method per AI task and two errors; they never see httpx.
 
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 import httpx
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from pydantic import BaseModel, ValidationError
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from app.ai_contract import (
+    ChangeRequest,
+    ChangeResponse,
     ExtractRequest,
     ExtractResponse,
+    FallbackReason,
     PlanRequest,
     PlanResponse,
     answer_problems,
+    change_problems,
     extract_problems,
 )
 
@@ -105,7 +110,39 @@ class AIClient:
         answer = self._ask("/extract", request, ExtractResponse)
         if problems := extract_problems(request, answer):
             raise AIServiceBadOutput("; ".join(problems))
+        check_model_answered(answer.failure_reason)
         return answer
+
+    def suggest_change(self, request: ChangeRequest) -> ChangeResponse:
+        answer = self._ask("/suggest-change", request, ChangeResponse)
+        if problems := change_problems(request, answer):
+            raise AIServiceBadOutput("; ".join(problems))
+        check_model_answered(answer.failure_reason)
+        return answer
+
+
+@contextmanager
+def ai_errors() -> Iterator[None]:
+    """The two failures as the HTTP answers every AI route gives."""
+    try:
+        yield
+    except AIServiceUnavailable as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
+        ) from exc
+    except AIServiceBadOutput as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, detail="AI service returned invalid output"
+        ) from exc
+
+
+def check_model_answered(reason: FallbackReason | None) -> None:
+    """The service answered, but its model did not. An empty answer would look as
+    if there were nothing to find, so it is reported as a failure."""
+    if reason == FallbackReason.INVALID_OUTPUT:
+        raise AIServiceBadOutput("the model gave no valid answer")
+    if reason is not None:
+        raise AIServiceUnavailable(f"the model did not answer: {reason.value}")
 
 
 def get_ai_client() -> Iterator[AIClient]:

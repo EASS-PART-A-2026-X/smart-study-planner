@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from sqlmodel import Session, delete, func, select
 
-from app import auth, db, importing, planning, study
+from app import adjusting, auth, db, importing, planning, study
 from app.auth import CurrentUser
 from app.models import (
     Course,
@@ -34,6 +34,7 @@ app.include_router(auth.router)
 app.include_router(planning.router)
 app.include_router(study.router)
 app.include_router(importing.router)
+app.include_router(adjusting.router)
 
 
 def save(session: Session, row: Course | Task):

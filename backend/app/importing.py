@@ -8,14 +8,13 @@ confirming. A confirmed list is saved completely or not at all.
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app import db
-from app.ai_client import AIClientDep, AIServiceBadOutput, AIServiceUnavailable
+from app.ai_client import AIClientDep, ai_errors
 from app.ai_contract import (
     ExtractRequest,
-    FallbackReason,
     FoundItem,
     KnownCourse,
     KnownTask,
@@ -150,26 +149,8 @@ def make_preview(
             for task in open_tasks[:MAX_KNOWN]
         ],
     )
-    try:
+    with ai_errors():
         answer = ai.extract(request)
-    except AIServiceUnavailable as exc:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, detail="AI service returned invalid output"
-        ) from exc
-    # The service answered, but its model did not: nothing was read, and an
-    # empty list would look as if the text has no tasks.
-    if answer.failure_reason == FallbackReason.INVALID_OUTPUT:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, detail="AI service returned invalid output"
-        )
-    if answer.failure_reason is not None:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-        )
     return ImportPreview(
         suggestions=[suggestion(item, everything, today) for item in answer.items],
         partly_read=answer.partly_read,

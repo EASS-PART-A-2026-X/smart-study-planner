@@ -61,6 +61,12 @@ def plain(text: str) -> str:
     return " ".join("".join(kept).split()).casefold()
 
 
+def numbers_in(text: str) -> set[float]:
+    """The numbers written in digits: 10.1 gives 10, 1 and 10.1."""
+    whole = {float(n) for n in re.findall(r"\d+", text)}
+    return whole | {float(n) for n in re.findall(r"\d+\.\d+", text)}
+
+
 def pieces(text: str) -> list[str]:
     """Lines, with long lines cut at sentence ends, or between words."""
     result = []
@@ -222,7 +228,7 @@ def check_items(ctx: RunContext[ExtractDeps], extraction: Extraction) -> Extract
 def found_item(request: ExtractRequest, item: ExtractedItem) -> FoundItem:
     """An accepted item, with its date computed and doubts marked."""
     day, flags = None, []
-    numbers = {int(n) for n in re.findall(r"\d+", item.quote)}
+    numbers = numbers_in(item.quote)
     if item.date is not None:
         day, flags = resolve(item.date, request.written_on)
         if item.date.kind == "calendar" and item.date.day not in numbers:

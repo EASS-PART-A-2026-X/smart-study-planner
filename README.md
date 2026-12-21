@@ -102,6 +102,7 @@ Sending a field that does not fit the task's type returns `422`.
 | `POST /import/confirm` | save the approved items: `create` (tasks) and `move` (`task_id` and the new `due_at`) | 201 | 404, 422; then nothing is saved |
 | `GET /constraints` | the user's free hours per weekday, blocked dates and note; `saved: false` before the first save | 200 | |
 | `PUT /constraints` | replace them | 200 | 422 |
+| `POST /constraints/suggest` | propose a change of them from `{"text"}`, such as "I'm sick on Wednesday"; saves nothing | 200 | 409 no constraints yet, 422, 502, 503 |
 | `POST /plan` | build a new study plan now, through the AI service, and save it | 200 | 409 no constraints yet, 502, 503 |
 | `GET /plan` | the saved plan, with `outdated` | 200 | 404 no plan yet |
 
@@ -138,6 +139,12 @@ text or PDF -> backend --POST /extract--> ai-service (the model points at quotes
 - When the text moves the date of an existing task, the suggestion has that `task`, and confirming changes only its date.
 - A model that failed is an error (`502` or `503`), never an empty list, which would look like "no tasks in this text".
 - A PDF can have up to 5 MB and 60 pages. Its text is read in memory with PDFium, which keeps Hebrew and numbers in reading order; the file is never stored. A scanned PDF has no text and is refused with that reason.
+
+### Changing the free time in your own words
+
+`POST /constraints/suggest` takes a sentence of up to 500 characters and proposes a change of the free study time: days with no study, blocked days that are free again, or the hours of a weekday in every week. It saves nothing. The answer lists the `changes`, each with the words it comes from and the dates code computed, and `proposed`, the complete new constraints. Once the user agrees, `PUT /constraints` saves them and `POST /plan` builds a new plan.
+
+The backend applies the changes itself and checks the result with the same rules as the form, so a proposal cannot go beyond the limits. `not_covered: true` says that the text also asks for something this cannot do, such as fewer hours on one date only.
 
 ### The study plan
 
@@ -347,6 +354,7 @@ uv run ruff check .
 |---|---|---|
 | GET | `/health` | `{"status": "ok"}` |
 | POST | `/plan` | a 7-day plan and an assessment of each task |
+| POST | `/suggest-change` | the change of free study time a sentence asks for (see [Changing the free time from text](#changing-the-free-time-from-text)) |
 | POST | `/extract` | the tasks and exams a text announces (see [Reading tasks from text](#reading-tasks-from-text)) |
 
 The request has a `start_date`, the user's `constraints` (`weekly_hours` from `sunday` to `saturday`, 0 to 16 in half hours, and `blocked_dates` with no study time) and the `tasks` (`id`, `title`, `course`, `type`, `due_at` in local time, optional `estimated_hours`, `studied_hours` so far). `studied_today_hours` is all the study time of the first day. Unknown fields, duplicate task ids and times with a time zone are rejected with `422`.
@@ -413,6 +421,10 @@ A transcript is far longer than what the model should read, and nearly all of it
 
 There is no fallback here: without the model nothing can be read, so the answer has a `failure_reason` and no items. With `AI_MODEL=test` it is always `invalid_output`.
 
+### Changing the free time from text
+
+`POST /suggest-change` takes a `text`, `today` and the current `constraints`, and returns the changes the text asks for. It works like `/extract`: every change needs an exact quote, code computes the dates and refuses days that have passed, ranges over 8 weeks and hours that are not half hours, and `flags` marks what was assumed (`check_hours`: the number of hours is not in the quote). It applies nothing. A failed model gives a `failure_reason`.
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `AI_MODEL` | `test` | the model, as `<provider>:<model>`. `test` is the built-in fake model: no key, no network, no cost. It proposes nothing valid, so plans come from the baseline with `fallback_reason: "invalid_output"` |
@@ -436,6 +448,7 @@ backend/
     queries.py     a user's courses and tasks, for the task routes and the plan
     study.py       the study timer: start, stop, today, sessions
     importing.py   suggested tasks from text or PDF, and saving the approved ones
+    adjusting.py   a proposed change of the free time, from the user's own words
     pdf_text.py    the text of an uploaded PDF
     writes.py      creating and changing tasks, shared by the task routes and the import
     planning.py    constraints and plan routes; what is sent and when a plan is outdated
@@ -461,6 +474,7 @@ ai-service/
     planner.py     the deterministic plan, and the checks on the model's week
     agent.py       the Pydantic AI agent: instructions, tools, output validator
     reader.py      the agent that reads tasks out of text, and the checks on its answers
+    changes.py     the agent that turns a sentence into changes of the free time
     dates.py       computes dates such as "next Sunday" from the day of the text
   tests/           pytest tests, including randomized checks of the rules
 ```

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, field_validator
 
 from app import db
-from app.ai_client import AIClientDep, AIServiceBadOutput, AIServiceUnavailable
+from app.ai_client import AIClientDep, ai_errors
 from app.ai_contract import (
     Constraints,
     FallbackReason,
@@ -69,6 +69,15 @@ def constraints_of(row: StudyConstraints) -> ConstraintsBody:
         blocked_dates=row.blocked_dates,
         note=row.note,
     )
+
+
+def saved_constraints(session: db.Session, user: User) -> ConstraintsBody:
+    row = session.get(StudyConstraints, user.id)
+    if row is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Set your free study hours first."
+        )
+    return constraints_of(row)
 
 
 @router.get("/constraints", response_model=ConstraintsPublic)
@@ -132,12 +141,7 @@ class PlanPublic(BaseModel):
 
 def plan_request(session: db.Session, user: User, today: date) -> PlanRequest:
     """Everything the AI service needs, from the user's data as it is now."""
-    row = session.get(StudyConstraints, user.id)
-    if row is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Set your free study hours first."
-        )
-    limits = constraints_of(row)
+    limits = saved_constraints(session, user)
     tasks = sorted(
         user_tasks(session, user, include_done=False), key=lambda t: t.due_at
     )
@@ -231,16 +235,8 @@ def make_plan(
     request = plan_request(session, user, today)
     # The slow AI call comes before any write, so no database lock is held
     # while the model thinks.
-    try:
+    with ai_errors():
         answer = ai.make_plan(request)
-    except AIServiceUnavailable as exc:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
-        ) from exc
-    except AIServiceBadOutput as exc:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, detail="AI service returned invalid output"
-        ) from exc
     row = session.get(StudyPlan, user.id) or StudyPlan(user_id=user.id)
     row.created_at = datetime.now().replace(microsecond=0)
     row.request = request.model_dump(mode="json")

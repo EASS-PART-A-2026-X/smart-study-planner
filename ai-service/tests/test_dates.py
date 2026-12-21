@@ -88,4 +88,5 @@ def test_flags_are_the_contracts():
         "assumed_year",
         "check_date",
         "check_time",
+        "check_hours",
     }

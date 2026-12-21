@@ -224,6 +224,7 @@ class ReviewFlag(StrEnum):
     ASSUMED_YEAR = "assumed_year"  # the text gives a day and month only
     CHECK_DATE = "check_date"  # the day's number is not in the quote
     CHECK_TIME = "check_time"  # the hour's number is not in the quote
+    CHECK_HOURS = "check_hours"  # the number of hours is not in the quote
 
 
 class FoundItem(BaseModel):
@@ -248,3 +249,29 @@ class ExtractResponse(BaseModel):
     # True when the text was long and only the parts that mention tasks or dates
     # were read.
     partly_read: bool = False
+
+
+# ---- POST /suggest-change: the free study time in the user's own words ----
+
+
+class ChangeRequest(Request):
+    text: str = Field(min_length=1, max_length=500)
+    today: date
+    constraints: Constraints  # as they are now
+
+
+class SuggestedChange(BaseModel):
+    """block and unblock have dates; weekly_hours has a weekday and hours."""
+
+    quote: str  # copied from the text
+    kind: Literal["block", "unblock", "weekly_hours"]
+    dates: list[date] = Field(default_factory=list)
+    weekday: str | None = None
+    hours: float | None = None
+    flags: list[ReviewFlag] = Field(default_factory=list)
+
+
+class ChangeResponse(BaseModel):
+    changes: list[SuggestedChange]
+    not_covered: bool = False  # the text asks for something this cannot do
+    failure_reason: FallbackReason | None = None
