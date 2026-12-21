@@ -86,6 +86,75 @@
     "title": "DayPlan",
     "type": "object"
    },
+   "ExtractRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "courses": {
+      "items": {
+       "$ref": "#/components/schemas/KnownCourse"
+      },
+      "maxItems": 200,
+      "title": "Courses",
+      "type": "array"
+     },
+     "tasks": {
+      "items": {
+       "$ref": "#/components/schemas/KnownTask"
+      },
+      "maxItems": 200,
+      "title": "Tasks",
+      "type": "array"
+     },
+     "text": {
+      "maxLength": 200000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "written_on": {
+      "format": "date",
+      "title": "Written On",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "written_on"
+    ],
+    "title": "ExtractRequest",
+    "type": "object"
+   },
+   "ExtractResponse": {
+    "properties": {
+     "failure_reason": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FallbackReason"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FoundItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "partly_read": {
+      "default": false,
+      "title": "Partly Read",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "ExtractResponse",
+    "type": "object"
+   },
    "FallbackReason": {
     "description": "Why the plan is the baseline although the model was asked.",
     "enum": [
@@ -96,6 +165,98 @@
     ],
     "title": "FallbackReason",
     "type": "string"
+   },
+   "FoundItem": {
+    "description": "A suggestion. Whatever the text does not say is None.",
+    "properties": {
+     "course_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Course Id"
+     },
+     "date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Date"
+     },
+     "flags": {
+      "items": {
+       "$ref": "#/components/schemas/ReviewFlag"
+      },
+      "title": "Flags",
+      "type": "array"
+     },
+     "location": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Location"
+     },
+     "quote": {
+      "title": "Quote",
+      "type": "string"
+     },
+     "task_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task Id"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TaskType"
+     }
+    },
+    "required": [
+     "quote",
+     "title",
+     "type",
+     "course_id",
+     "task_id",
+     "date",
+     "time",
+     "location",
+     "flags"
+    ],
+    "title": "FoundItem",
+    "type": "object"
    },
    "HTTPValidationError": {
     "properties": {
@@ -108,6 +269,68 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "KnownCourse": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "minimum": 1.0,
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "KnownCourse",
+    "type": "object"
+   },
+   "KnownTask": {
+    "additionalProperties": false,
+    "description": "A task the user already has: the text may move its date.",
+    "properties": {
+     "course": {
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Course",
+      "type": "string"
+     },
+     "due_at": {
+      "format": "date-time",
+      "title": "Due At",
+      "type": "string"
+     },
+     "id": {
+      "minimum": 1.0,
+      "title": "Id",
+      "type": "integer"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     },
+     "type": {
+      "$ref": "#/components/schemas/TaskType"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "course",
+     "type",
+     "due_at"
+    ],
+    "title": "KnownTask",
     "type": "object"
    },
    "PlanRequest": {
@@ -268,6 +491,17 @@
     ],
     "title": "PlanTask",
     "type": "object"
+   },
+   "ReviewFlag": {
+    "description": "What the user should check in an item, because code had to assume it.",
+    "enum": [
+     "relative_date",
+     "assumed_year",
+     "check_date",
+     "check_time"
+    ],
+    "title": "ReviewFlag",
+    "type": "string"
    },
    "TaskAssessment": {
     "properties": {
@@ -461,6 +695,45 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/extract": {
+   "post": {
+    "description": "Tasks and exams the text announces, as suggestions for the user to check.",
+    "operationId": "extract_extract_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExtractRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExtractResponse"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Extract"
+   }
+  },
   "/health": {
    "get": {
     "operationId": "health_health_get",

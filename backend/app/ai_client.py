@@ -1,6 +1,6 @@
 """Backend -> AI service client: explicit timeouts, typed errors, bounded retries.
 
-Routes see one method and two errors; they never see httpx.
+Routes see one method per AI task and two errors; they never see httpx.
 """
 
 import os
@@ -9,10 +9,17 @@ from typing import Annotated
 
 import httpx
 from fastapi import Depends
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.ai_contract import PlanRequest, PlanResponse, answer_problems
+from app.ai_contract import (
+    ExtractRequest,
+    ExtractResponse,
+    PlanRequest,
+    PlanResponse,
+    answer_problems,
+    extract_problems,
+)
 
 # 127.0.0.1 rather than localhost: on Windows, localhost tries IPv6 first and
 # adds about 2 seconds to every request.
@@ -25,7 +32,7 @@ TIMEOUT = httpx.Timeout(connect=2.0, read=30.0, write=5.0, pool=2.0)
 
 # Retries live in this layer only: the agent already retries the model inside
 # the AI service. Only "busy" (503) and "timed out" (504) are worth another try.
-# Repeating POST /plan is safe: the AI service stores nothing, and the backend
+# Repeating a request is safe: the AI service stores nothing, and the backend
 # saves only the answer it finally accepts. Each attempt may cost model work.
 TRANSIENT_STATUS = {503, 504}
 
@@ -35,7 +42,7 @@ class AIServiceUnavailable(Exception):
 
 
 class AIServiceBadOutput(Exception):
-    """The AI service answered, but not with a plan the backend can accept."""
+    """The AI service answered, but not with something the backend can accept."""
 
 
 def _is_transient(exc: BaseException) -> bool:
@@ -66,14 +73,16 @@ class AIClient:
         wait=wait_exponential(multiplier=0.5, max=4),
         reraise=True,  # give up with the real httpx error, not RetryError
     )
-    def _post_plan(self, body: dict) -> httpx.Response:
-        response = self._http.post("/plan", json=body)
+    def _post(self, path: str, body: dict) -> httpx.Response:
+        response = self._http.post(path, json=body)
         response.raise_for_status()
         return response
 
-    def make_plan(self, request: PlanRequest) -> PlanResponse:
+    def _ask[Answer: BaseModel](
+        self, path: str, request: BaseModel, answer_type: type[Answer]
+    ) -> Answer:
         try:
-            response = self._post_plan(request.model_dump(mode="json"))
+            response = self._post(path, request.model_dump(mode="json"))
         except httpx.HTTPStatusError as exc:  # it answered, with an error status
             code = exc.response.status_code
             if code < 500:  # 4xx: it rejected our request, so the contract broke
@@ -82,10 +91,19 @@ class AIClient:
         except httpx.HTTPError as exc:  # timeouts, refused connections, DNS
             raise AIServiceUnavailable(f"AI service unreachable: {exc!r}") from exc
         try:
-            answer = PlanResponse.model_validate_json(response.content)
+            return answer_type.model_validate_json(response.content)
         except ValidationError as exc:
             raise AIServiceBadOutput("AI service answer broke the contract") from exc
+
+    def make_plan(self, request: PlanRequest) -> PlanResponse:
+        answer = self._ask("/plan", request, PlanResponse)
         if problems := answer_problems(request, answer):
+            raise AIServiceBadOutput("; ".join(problems))
+        return answer
+
+    def extract(self, request: ExtractRequest) -> ExtractResponse:
+        answer = self._ask("/extract", request, ExtractResponse)
+        if problems := extract_problems(request, answer):
             raise AIServiceBadOutput("; ".join(problems))
         return answer
 

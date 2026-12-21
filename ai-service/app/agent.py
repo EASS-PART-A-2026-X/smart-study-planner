@@ -28,8 +28,10 @@ class PlanDeps:
 
 # "<provider>:<model>", such as "ollama:<tag>". "test" is the built-in TestModel:
 # no network, no key, no cost.
+MODEL = os.getenv("AI_MODEL", "test")
+
 plan_agent = Agent(
-    os.getenv("AI_MODEL", "test"),
+    MODEL,
     output_type=ProposedWeek,
     deps_type=PlanDeps,
     instructions=(

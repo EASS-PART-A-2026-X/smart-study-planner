@@ -146,12 +146,15 @@ Sending a field that does not fit the task's type returns `422`.
 | `GET /study/today` | the running timer, and today's study minutes by task | 200 | |
 | `GET /tasks/{id}/sessions` | a task's study sessions, the latest first | 200 | 404 |
 | `DELETE /study/sessions/{id}` | delete a session, or cancel the running timer | 204 | 404 |
+| `POST /import/text` | suggest tasks and exams from `{"text", "written_on"}`; saves nothing | 200 | 422, 502, 503 |
+| `POST /import/pdf` | the same from a PDF (form fields `file` and `written_on`) | 200 | 422 the file cannot be read, 502, 503 |
+| `POST /import/confirm` | save the approved items: `create` (tasks) and `move` (`task_id` and the new `due_at`) | 201 | 404, 422; then nothing is saved |
 | `GET /constraints` | the user's free hours per weekday, blocked dates and note; `saved: false` before the first save | 200 | |
 | `PUT /constraints` | replace them | 200 | 422 |
 | `POST /plan` | build a new study plan now, through the AI service, and save it | 200 | 409 no constraints yet, 502, 503 |
 | `GET /plan` | the saved plan, with `outdated` | 200 | 404 no plan yet |
 
-All course, task, study, constraint and plan routes need a token and answer `401` without one.
+All course, task, study, import, constraint and plan routes need a token and answer `401` without one.
 
 **Urgency:** open tasks first, nearest `due_at` first (an overdue open task comes first); done tasks and past exams last.
 Both list views accept `?include_done=false` to hide done tasks and past exams.
@@ -166,6 +169,24 @@ A study session is running until it is stopped, and then keeps its length in who
 - The length can be shortened when stopping, but not made longer than the time that passed. A timer that ran for more than 12 hours was probably forgotten, so the user is asked for the length and nothing is guessed.
 - Deleting a task deletes its sessions.
 - Times are local, like due dates: in the night the clock changes, a running session can be an hour off, and is never negative.
+
+### Import from text or PDF
+
+Paste an announcement, a syllabus or a whole lecture transcript, or upload a PDF, and get a list of suggested tasks and exams. **Nothing is saved until the user confirms it**, and a confirmed list is saved completely or not at all.
+
+```text
+text or PDF -> backend --POST /extract--> ai-service (the model points at quotes; code computes dates)
+                  |  checks every quote, course and task again
+                  v
+            suggestions, each marked with what to check -> the user edits -> POST /import/confirm
+```
+
+- `written_on` is the day the text was written, or the lecture took place. Dates such as "next Sunday" are counted from it, by code.
+- Each suggestion has the exact `quote` it comes from. What the text does not say (date, time, course) stays empty.
+- `review` lists what to check: `no_course`, `no_date`, `no_time`, `in_the_past`, `may_exist` (a similar task is already there), `unchanged`, and the AI service's `relative_date`, `assumed_year`, `check_date`, `check_time`.
+- When the text moves the date of an existing task, the suggestion has that `task`, and confirming changes only its date.
+- A model that failed is an error (`502` or `503`), never an empty list, which would look like "no tasks in this text".
+- A PDF can have up to 5 MB and 60 pages. Its text is read in memory with PDFium, which keeps Hebrew and numbers in reading order; the file is never stored. A scanned PDF has no text and is refused with that reason.
 
 ### The study plan
 
@@ -375,6 +396,7 @@ uv run ruff check .
 |---|---|---|
 | GET | `/health` | `{"status": "ok"}` |
 | POST | `/plan` | a 7-day plan and an assessment of each task |
+| POST | `/extract` | the tasks and exams a text announces (see [Reading tasks from text](#reading-tasks-from-text)) |
 
 The request has a `start_date`, the user's `constraints` (`weekly_hours` from `sunday` to `saturday`, 0 to 16 in half hours, and `blocked_dates` with no study time) and the `tasks` (`id`, `title`, `course`, `type`, `due_at` in local time, optional `estimated_hours`, `studied_hours` so far). `studied_today_hours` is all the study time of the first day. Unknown fields, duplicate task ids and times with a time zone are rejected with `422`.
 
@@ -425,6 +447,21 @@ A proposal that breaks a rule goes back to the model with the reasons, at most t
 
 A failing model never fails the request: the caller always gets a valid plan, labelled honestly. Logs record the reason and the usage counters, never the user's tasks or note.
 
+### Reading tasks from text
+
+`POST /extract` takes a `text` (up to 200,000 characters), `written_on`, and the user's `courses` and unfinished `tasks`. The model points, the code decides:
+
+| The model | Code |
+|---|---|
+| Copies the exact quote for each item | Finds the quote in the text, or sends the answer back |
+| Says how the date is written: `10.1`, "on Sunday", "in two weeks" | Computes the date. "On Sunday" is the first Sunday after `written_on`; "next week" is the week that starts on the next Sunday; a date without a year is the first one from 60 days before `written_on` |
+| Picks a course or an existing task by id | Accepts only ids that were sent |
+| Copies an exam's place | Finds it in the text |
+
+A transcript is far longer than what the model should read, and nearly all of it is about the material. So in a text over 12,000 characters, code picks the parts that mention tasks or dates, and the answer says `partly_read: true`. Something announced without any such word can be missed.
+
+There is no fallback here: without the model nothing can be read, so the answer has a `failure_reason` and no items. With `AI_MODEL=test` it is always `invalid_output`.
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `AI_MODEL` | `test` | the model, as `<provider>:<model>`. `test` is the built-in fake model: no key, no network, no cost. It proposes nothing valid, so plans come from the baseline with `fallback_reason: "invalid_output"` |
@@ -449,6 +486,9 @@ backend/
     ordering.py    the urgency and by-course views
     queries.py     a user's courses and tasks, for the task routes and the plan
     study.py       the study timer: start, stop, today, sessions
+    importing.py   suggested tasks from text or PDF, and saving the approved ones
+    pdf_text.py    the text of an uploaded PDF
+    writes.py      creating and changing tasks, shared by the task routes and the import
     planning.py    constraints and plan routes; what is sent and when a plan is outdated
     ai_contract.py the backend's copy of the AI service contract, and its checks on answers
     ai_client.py   the only HTTP client for the AI service: timeouts, errors, retries
@@ -472,6 +512,8 @@ ai-service/
     schemas.py     the request and response contract, with validation
     planner.py     the deterministic plan, and the checks on the model's week
     agent.py       the Pydantic AI agent: instructions, tools, output validator
+    reader.py      the agent that reads tasks out of text, and the checks on its answers
+    dates.py       computes dates such as "next Sunday" from the day of the text
   tests/           pytest tests, including randomized checks of the rules
   Dockerfile
 ```

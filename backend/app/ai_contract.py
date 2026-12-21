@@ -1,4 +1,4 @@
-"""The backend's own copy of the AI service's contract for POST /plan.
+"""The backend's own copy of the AI service's contract.
 
 The services share no code, so the backend states what it sends and what it is
 willing to accept. tests/test_contract.py checks this copy against the schema the
@@ -7,6 +7,7 @@ compared by name.
 """
 
 import math
+import unicodedata
 from datetime import date, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
@@ -167,4 +168,83 @@ def answer_problems(sent: PlanRequest, answer: PlanResponse) -> list[str]:
     assessed = [item.task_id for item in answer.tasks]
     if sorted(assessed) != sorted(tasks):
         problems.append("not every task sent is assessed exactly once")
+    return problems
+
+
+# ---- POST /extract: tasks and exams from text ----
+
+
+class KnownCourse(BaseModel):
+    id: int = Field(ge=1)
+    name: str = Field(min_length=1, max_length=100)
+
+
+class KnownTask(BaseModel):
+    id: int = Field(ge=1)
+    title: str = Field(min_length=1, max_length=200)
+    course: str = Field(min_length=1, max_length=100)
+    type: TaskType
+    due_at: NaiveDatetime
+
+
+class ExtractRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200_000)
+    written_on: date
+    courses: list[KnownCourse] = Field(max_length=200)
+    tasks: list[KnownTask] = Field(max_length=200)
+
+
+class ReviewFlag(StrEnum):
+    RELATIVE_DATE = "relative_date"
+    ASSUMED_YEAR = "assumed_year"
+    CHECK_DATE = "check_date"
+    CHECK_TIME = "check_time"
+
+
+class FoundItem(BaseModel):
+    quote: str
+    title: str
+    type: TaskType
+    course_id: int | None
+    task_id: int | None
+    date: Annotated[date | None, Field()]
+    time: str | None
+    location: str | None
+    flags: list[ReviewFlag]
+
+
+class ExtractResponse(BaseModel):
+    items: list[FoundItem]
+    failure_reason: FallbackReason | None = None
+    partly_read: bool = False
+
+
+SAME = str.maketrans(
+    {"“": '"', "”": '"', "״": '"', "’": "'", "‘": "'", "׳": "'"}
+    | dict.fromkeys("–—־", "-")
+)
+
+
+def plain(text: str) -> str:
+    """Text for comparing: one kind of quote, dash and space, no vowel points or
+    direction marks, no upper case. The AI service compares the same way."""
+    text = unicodedata.normalize("NFKC", text).translate(SAME)
+    kept = (c for c in text if unicodedata.category(c) not in ("Mn", "Cf"))
+    return " ".join("".join(kept).split()).casefold()
+
+
+def extract_problems(sent: ExtractRequest, answer: ExtractResponse) -> list[str]:
+    """What is wrong with a well-formed answer: anything the text or the user's
+    data does not support."""
+    text = plain(sent.text)
+    courses = {None, *(course.id for course in sent.courses)}
+    tasks = {None, *(task.id for task in sent.tasks)}
+    problems = []
+    for item in answer.items:
+        if not plain(item.quote) or plain(item.quote) not in text:
+            problems.append("a quote that is not in the text")
+        if item.course_id not in courses or item.task_id not in tasks:
+            problems.append("a course or task that was not sent")
+        if item.location and plain(item.location) not in text:
+            problems.append("a location that is not in the text")
     return problems

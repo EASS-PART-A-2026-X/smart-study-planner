@@ -1,20 +1,38 @@
-"""Smart Study Planner AI service: builds a study plan. It stores nothing."""
+"""Smart Study Planner AI service: builds a study plan, and reads tasks out of
+text. It stores nothing."""
 
 import asyncio
 import logging
 import os
+from typing import Any
 
 from fastapi import FastAPI
 from pydantic_ai import (
+    Agent,
     ModelAPIError,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
+    UsageLimits,
     UserError,
 )
 
 from app.agent import LIMITS, PlanDeps, plan_agent, user_prompt
 from app.planner import make_plan
-from app.schemas import FallbackReason, PlanRequest, PlanResponse
+from app.reader import (
+    EXTRACT_LIMITS,
+    ExtractDeps,
+    found_item,
+    parts_to_read,
+    reader_agent,
+    reader_prompt,
+)
+from app.schemas import (
+    ExtractRequest,
+    ExtractResponse,
+    FallbackReason,
+    PlanRequest,
+    PlanResponse,
+)
 
 logger = logging.getLogger("ai-service")
 
@@ -29,37 +47,68 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+async def ask(
+    name: str, agent: Agent, prompt: str, deps: object, limits: UsageLimits
+) -> tuple[Any, FallbackReason | None]:
+    """The model's checked answer, or None and the reason there is none."""
+
+    def failed(reason: FallbackReason) -> tuple[None, FallbackReason]:
+        # Logs hold the reason only, never the user's text.
+        logger.warning("%s fallback: reason=%s", name, reason.value)
+        return None, reason
+
+    try:
+        async with asyncio.timeout(MODEL_TIMEOUT_SECONDS):
+            result = await agent.run(prompt, deps=deps, usage_limits=limits)
+    except UsageLimitExceeded:
+        return failed(FallbackReason.BUDGET_EXCEEDED)
+    except UnexpectedModelBehavior:  # still invalid after the agent's retries
+        return failed(FallbackReason.INVALID_OUTPUT)
+    except ModelAPIError, UserError:  # no answer, or a missing key or model
+        return failed(FallbackReason.PROVIDER_ERROR)
+    except TimeoutError:
+        return failed(FallbackReason.TIMEOUT)
+
+    usage = result.usage
+    logger.info(
+        "%s from model: requests=%d total_tokens=%d",
+        name,
+        usage.requests,
+        usage.total_tokens,
+    )
+    return result.output, None
+
+
 @app.post("/plan")
 async def plan(body: PlanRequest) -> PlanResponse:
     """The model's week if it keeps every rule, otherwise the baseline plan."""
     baseline = make_plan(body)
     if not any(day.blocks for day in baseline.days):
         return baseline  # nothing to arrange, so nothing to pay for
-
-    def fallback(reason: FallbackReason) -> PlanResponse:
-        # Logs hold the reason only, never the user's tasks or note.
-        logger.warning("plan fallback: reason=%s", reason.value)
-        return baseline.model_copy(update={"fallback_reason": reason})
-
-    deps = PlanDeps(body, baseline)
-    try:
-        async with asyncio.timeout(MODEL_TIMEOUT_SECONDS):
-            result = await plan_agent.run(
-                user_prompt(body), deps=deps, usage_limits=LIMITS
-            )
-    except UsageLimitExceeded:
-        return fallback(FallbackReason.BUDGET_EXCEEDED)
-    except UnexpectedModelBehavior:  # still invalid after the agent's retries
-        return fallback(FallbackReason.INVALID_OUTPUT)
-    except ModelAPIError, UserError:  # no answer, or a missing key or model
-        return fallback(FallbackReason.PROVIDER_ERROR)
-    except TimeoutError:
-        return fallback(FallbackReason.TIMEOUT)
-
-    usage = result.usage
-    logger.info(
-        "plan from model: requests=%d total_tokens=%d",
-        usage.requests,
-        usage.total_tokens,
+    week, reason = await ask(
+        "plan", plan_agent, user_prompt(body), PlanDeps(body, baseline), LIMITS
     )
-    return make_plan(body, result.output)
+    if week is None:
+        return baseline.model_copy(update={"fallback_reason": reason})
+    return make_plan(body, week)
+
+
+@app.post("/extract")
+async def extract(body: ExtractRequest) -> ExtractResponse:
+    """Tasks and exams the text announces, as suggestions for the user to check."""
+    text, partly_read = parts_to_read(body.text)
+    if not text:  # a long text that never mentions a task or a date
+        return ExtractResponse(items=[], partly_read=True)
+    found, reason = await ask(
+        "extract",
+        reader_agent,
+        reader_prompt(body, text),
+        ExtractDeps(body),
+        EXTRACT_LIMITS,
+    )
+    if found is None:
+        return ExtractResponse(items=[], failure_reason=reason, partly_read=partly_read)
+    return ExtractResponse(
+        items=[found_item(body, item) for item in found.items],
+        partly_read=partly_read,
+    )
