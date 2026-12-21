@@ -9,9 +9,19 @@ The repository holds three services:
 
 - `backend/`: a FastAPI service with SQLite storage (the API below)
 - `frontend/`: a Streamlit page in the browser that talks to the backend over HTTP
-- `ai-service/`: a FastAPI service with a Pydantic AI agent that builds a study plan; it stores nothing, and only the backend calls it (in progress, see [AI service](#ai-service))
+- `ai-service/`: a FastAPI service with a Pydantic AI agent that builds a study plan; it stores nothing, and only the backend calls it (see [AI service](#ai-service))
 
 ## Quick start
+
+With [Docker Desktop](https://docs.docker.com/get-started/get-docker/) running, one command starts everything, with no key and no settings file:
+
+```bash
+docker compose up --build --wait
+```
+
+Open http://localhost:8501 and log in to the [demo account](#demo-account), or sign up. More in [Docker Compose](#docker-compose).
+
+### Without Docker
 
 Requires [uv](https://docs.astral.sh/uv/getting-started/installation/). Run each service in its own terminal:
 
@@ -21,11 +31,50 @@ uv run fastapi dev app/main.py
 ```
 
 ```bash
+cd ai-service
+uv run fastapi dev --port 8001
+```
+
+```bash
 cd frontend
 uv run streamlit run streamlit_app.py
 ```
 
 Open http://localhost:8501 for the app, or http://localhost:8000/docs for the API documentation.
+
+## Docker Compose
+
+`docker-compose.yml` runs the three services, each from its own image and as a user without root rights.
+
+```text
+browser -> frontend :8501 -> backend :8000 -> ai-service (not published)
+                               |
+                          planner-data (volume)
+```
+
+- Each service has a health check, and starts only once the one it needs is healthy.
+- `demo-data` runs once, creates the [demo account](#demo-account) if it is missing, and exits. `Exited (0)` is its normal state.
+- The frontend and the backend are published on `127.0.0.1` only. The AI service has no published port: only the other containers can reach it.
+- The database lives in the named volume `planner-data`, separate from `backend/data/app.db`, which the services use when they run without Docker.
+- A `.env` file at the repository root is optional and reaches only the AI service (see `.env.example`). For an Ollama running on this computer, use `OLLAMA_BASE_URL=http://host.docker.internal:11434/v1`: inside a container, `localhost` is the container itself.
+
+| To | Run |
+|---|---|
+| see what is running | `docker compose ps -a` |
+| read a service's logs | `docker compose logs backend` |
+| stop, and keep the data | `docker compose down` |
+| start again after a code change | `docker compose up --build --wait` |
+| delete all the data, permanently | `docker compose down --volumes` |
+
+If a port is already taken, stop the services that run without Docker (or an older `planner` container) and start again.
+
+### Check the running stack
+
+```bash
+python scripts/check_stack.py
+```
+
+needs only Python and Docker. With a throwaway account it checks that a plan is built through all the services, replaces every container and checks that the plan is still there, then stops the AI service and checks that a new plan answers `503` while the saved plan and the tasks keep working. It never deletes the volume. CI runs it on every pull request, followed by the [browser test](#end-to-end-test-in-a-real-browser).
 
 ## Accounts
 
@@ -42,7 +91,7 @@ In `/docs`, log in with `POST /auth/login`, copy the token, and paste it under *
 
 ### Demo account
 
-With the backend running, from `backend/`:
+Docker Compose creates it by itself. Without Docker, with the backend running, from `backend/`:
 
 ```bash
 uv run python scripts/demo_data.py
@@ -183,9 +232,9 @@ uv run pytest
 Tests use an in-memory database, so they never touch `data/app.db`.
 `tests/test_restart.py` checks that tasks survive a server restart, using a temporary database file.
 
-### Run with Docker
+### Run only the backend with Docker
 
-From `backend/`:
+For the whole product, use [Docker Compose](#docker-compose). The backend alone, from `backend/`:
 
 ```bash
 docker build -t smart-study-planner .
@@ -274,7 +323,7 @@ Start the backend and the frontend as above, then from `frontend/`:
 uv run pytest e2e --base-url http://127.0.0.1:8501 --browser-channel chrome
 ```
 
-`--browser-channel chrome` uses an installed Google Chrome. Without Chrome, download Playwright's own browser once with `uv run playwright install chromium` and drop the flag. Plain `uv run pytest` does not run this test, because it needs the running stack; CI does not run it yet.
+`--browser-channel chrome` uses an installed Google Chrome. Without Chrome, download Playwright's own browser once with `uv run playwright install chromium` and drop the flag. Plain `uv run pytest` does not run this test, because it needs the running stack; CI runs it against the Docker Compose stack.
 
 What these tests do not cover: every screen in a real browser (the e2e test follows one flow), and whether the real backend still answers in the shapes the AppTest fakes use. The backend's tests cover the backend's side of that contract.
 
@@ -374,6 +423,8 @@ Settings go in a git-ignored `.env` at the repository root (`.env.example` lists
 ## Project layout
 
 ```
+docker-compose.yml  the three services, the demo data and the data volume
+scripts/check_stack.py  checks the running stack: a plan, persistence, a stopped AI service
 backend/
   app/
     main.py        routes and startup
@@ -398,6 +449,7 @@ frontend/
   texts.py         every interface text in English and Hebrew, and the current language
   api.py           every HTTP call to the backend, with user-facing error messages
   .streamlit/config.toml  theme: white and gold, Jost font, round buttons, 20 px base size
+  Dockerfile
 ai-service/
   app/
     main.py        /health and POST /plan
@@ -405,6 +457,7 @@ ai-service/
     planner.py     the deterministic plan, and the checks on the model's week
     agent.py       the Pydantic AI agent: instructions, tools, output validator
   tests/           pytest tests, including randomized checks of the rules
+  Dockerfile
 ```
 
 ## AI-use note
