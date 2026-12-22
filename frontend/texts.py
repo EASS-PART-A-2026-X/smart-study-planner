@@ -63,7 +63,6 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "קוראים את הטקסט. זה יכול לקחת עד דקה...",
     },
     "import_need_text": {"en": "Paste a text first.", "he": "קודם מדביקים טקסט."},
-    "import_need_file": {"en": "Choose a file first.", "he": "קודם בוחרים קובץ."},
     "import_need_day": {
         "en": "Choose the day the text was written.",
         "he": "צריך לבחור מתי הטקסט נכתב.",

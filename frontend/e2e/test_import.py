@@ -153,11 +153,11 @@ def stop(process: subprocess.Popen) -> None:
 class User:
     """A new account with two courses: its page, and the API to see what is saved."""
 
-    def __init__(self, page: Page, site: str, api: str, language: str) -> None:
+    def __init__(self, page: Page, site: str, api: httpx.Client, language: str) -> None:
         self.page = page
+        self.api = api
         account = {"email": f"e2e-{uuid.uuid4().hex}@example.com"}
         account["password"] = uuid.uuid4().hex
-        self.api = httpx.Client(base_url=api, timeout=20)
         self.api.post("/auth/signup", json=account).raise_for_status()
         token = self.api.post("/auth/login", json=account).json()["access_token"]
         self.api.headers["Authorization"] = f"Bearer {token}"
@@ -213,7 +213,9 @@ def model():
 def new_user(page: Page, stack):
     page.set_default_timeout(15_000)
     expect.set_options(timeout=15_000)
-    return lambda language="en": User(page, *stack, language)
+    site, api = stack
+    with httpx.Client(base_url=api, timeout=20) as client:
+        yield lambda language="en": User(page, site, client, language)
 
 
 WORDS = {
@@ -355,6 +357,27 @@ def test_a_failed_reading_keeps_the_text_and_can_be_tried_again(new_user, model)
     expect(user.page.get_by_text("Nothing was saved.")).to_be_visible()
     expect(user.widget("import-text").get_by_role("textbox")).to_have_value(TEXT)
     model.status = 200
+    user.click("import-find")
+    expect(user.widget("import-save")).to_be_visible()
+
+
+def test_a_click_while_the_pdf_is_still_uploading_is_not_lost(new_user, model):
+    """The file's name shows before the file has arrived."""
+    user = new_user()
+    page = user.page
+
+    def slowly(route):
+        page.wait_for_timeout(2000)
+        route.continue_()
+
+    page.route("**/_stcore/upload_file/**", slowly)
+    model.items = [found(PDF_QUOTE, title="Quiz 1", type="homework")]
+    user.click("import-open")
+    user.widget("import-kind").get_by_text("PDF").click()
+    page.locator("input[type=file]").set_input_files(
+        ROOT / "backend/tests/files/hebrew_syllabus.pdf"
+    )
+    expect(page.get_by_text("hebrew_syllabus.pdf")).to_be_visible()
     user.click("import-find")
     expect(user.widget("import-save")).to_be_visible()
 

@@ -391,11 +391,11 @@ def test_a_pdf_is_sent_as_a_file_with_its_day(backend):  # noqa: F811
     assert b"%PDF-1.7 x" in sent.content and b"2026-12-20" in sent.content
 
 
-def test_a_choice_of_pdf_asks_for_a_file(backend):  # noqa: F811
+def test_a_pdf_can_be_read_only_after_it_arrived(backend):  # noqa: F811
     at = opened(backend)
+    assert not at.button(key="import-find").disabled
     at.button_group(key="import-kind").set_value("pdf").run()
-    at.button(key="import-find").click().run()
-    assert at.warning[0].value == "Choose a file first."
+    assert at.button(key="import-find").disabled
 
 
 def test_there_is_nothing_to_import_into_before_the_first_course(

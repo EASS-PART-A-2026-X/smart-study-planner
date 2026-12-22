@@ -79,12 +79,17 @@ def source() -> None:
     )
     if written_on is not None:
         memory["day"] = written_on
+    # A file's name shows before the file has arrived; a click until then would be lost.
     if not st.button(
-        t("import_find"), type="primary", key="import-find", width="stretch"
+        t("import_find"),
+        type="primary",
+        key="import-find",
+        width="stretch",
+        disabled=kind == "pdf" and file is None,
     ):
         return
-    if not text.strip() and file is None:
-        st.warning(t("import_need_file" if kind == "pdf" else "import_need_text"))
+    if kind == "text" and not text.strip():
+        st.warning(t("import_need_text"))
         return
     if written_on is None:
         st.warning(t("import_need_day"))
