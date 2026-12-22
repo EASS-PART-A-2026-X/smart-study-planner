@@ -12,12 +12,12 @@ import streamlit as st
 
 import account
 import api
+import change_view
 import dialogs
+from change_view import WEEK
 from labels import course_colors, plain
 from texts import date_time, day_label, duration, error_message, separator, t
 
-# The Israeli week: the free time dialog lists the days from Sunday.
-WEEK = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 HORIZON_DAYS = 56  # blocked dates can be chosen in the 8 weeks the plan looks at
 
 # Each task's line says what the plan checked, never whether the work was done.
@@ -121,19 +121,7 @@ def build() -> None:
     except api.NotLoggedIn:
         account.end_session("session_ended")
     except api.BackendError as exc:
-        technical = {
-            "ai_unavailable": "tech_unavailable",
-            "ai_bad_output": "tech_bad_output",
-        }
-        if exc.code in technical:
-            failed = (
-                "plan_failed" if exc.code == "ai_unavailable" else "plan_failed_bad"
-            )
-            st.error(t(failed))
-            with st.expander(t("tech_details")):
-                st.caption(t(technical[exc.code]))
-        else:
-            st.error(error_message(exc))
+        dialogs.show_ai_error(exc, "plan_failed", "plan_failed_bad")
     else:
         dialogs.notify(t("plan_built"))
 
@@ -275,6 +263,13 @@ def plan_page() -> None:
             icon=":material/schedule:",
         ):
             dialogs.open_dialog("study-hours")
+        if limits["saved"] and st.button(
+            t("change_open"),
+            key="change-open",
+            type="tertiary",
+            icon=":material/edit_note:",
+        ):
+            change_view.open_window()
         if limits["saved"] and plan is None:
             clicked = build_button(plan)
     if outdated:
@@ -299,5 +294,9 @@ def plan_page() -> None:
         if details(plan):
             build()
 
-    if st.session_state.get("dialog", {}).get("name") == "study-hours":
-        dialogs.open_as("dlg_study_hours", study_hours, limits, width="medium")
+    match st.session_state.get("dialog", {}).get("name"):
+        case "study-hours":
+            dialogs.open_as("dlg_study_hours", study_hours, limits, width="medium")
+        case "change-hours":
+            has_plan = plan is not None
+            dialogs.open_as("dlg_change", change_view.window, has_plan, width="medium")

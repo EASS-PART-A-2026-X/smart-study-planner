@@ -182,6 +182,11 @@ st.html(
       .st-key-plan-outdated { background: #FDF7E3; border-radius: .7rem;
                               padding: .5rem .5rem .5rem .9rem; }
       .st-key-plan-outdated p { color: #4F400F; margin: 0; }
+      /* The user's own words read in their own direction, whatever the interface's is. */
+      .st-key-change-text textarea { unicode-bidi: plaintext; }
+      [class*="st-key-change-"][class*="-item"] {
+        border-bottom: 1px solid #E9E1D1; padding-bottom: .3rem; }
+      [class*="st-key-change-"] [data-testid="stExpander"] details { border: 0; }
       /* Today */
       .st-key-today-card { background: #FDF9EC; border-radius: 1rem; gap: .5rem;
                            padding: .9rem 1rem; margin: .4rem 0 .8rem; }
