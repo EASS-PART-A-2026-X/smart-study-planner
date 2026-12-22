@@ -49,6 +49,9 @@ def test_a_task_outlives_the_session_and_can_be_deleted(page: Page):
 
     # A task, from that course's card; the course is already chosen.
     page.locator("[class*='st-key-course-add-']").get_by_role("button").click()
+    widget(page, "add-type").get_by_role("combobox").click()
+    page.get_by_role("option", name="Homework").click()
+    expect(widget(page, "add-status")).to_be_visible()  # an exam has no status
     page.get_by_role("dialog").get_by_role("textbox", name="Title").fill(title)
     widget(page, "add-submit").get_by_role("button").click()
     expect(page.get_by_text(f"Added {title}.")).to_be_visible()
@@ -57,10 +60,32 @@ def test_a_task_outlives_the_session_and_can_be_deleted(page: Page):
     widget(page, "log-out").get_by_role("button").click()
     expect(page.get_by_text("You have logged out.")).to_be_visible()
     log_in(page)
-    task = page.get_by_text(title, exact=True)
+    task = page.locator("summary").get_by_text(title, exact=True)
     expect(task).to_be_visible()
 
+    # Study time without the timer, then done and back again, all from the list.
     task.click()  # opens the task's details
+    page.locator("[class*='st-key-log-']:not(.st-key-log-out)").get_by_role(
+        "button"
+    ).click()
+    widget(page, "log-submit").get_by_role("button").click()
+    expect(page.get_by_text(f"Added 1 hour to {title}.")).to_be_visible()
+    page.locator("[class*='st-key-done-']").get_by_role("button").click()
+    expect(page.get_by_text("Nothing open right now.")).to_be_visible()
+    page.get_by_role("button", name="Completed or past (1)").click()
+    page.locator("[class*='st-key-undo-']").get_by_role("button").click()
+    expect(page.get_by_text(f"{title} is open again.")).to_be_visible()
+    expect(page.locator("[class*='st-key-done-']")).to_be_visible()  # redrawn
+
+    # The timer, from the task's details: it shows in the Today card.
+    task.click()
+    page.locator("[class*='st-key-start-']").get_by_role("button").click()
+    clock = page.get_by_role("timer")
+    expect(clock).to_be_visible()
+    widget(page, "timer-stop").get_by_role("button").click()
+    expect(page.get_by_text("less than a minute")).to_be_visible()
+    expect(clock).to_have_count(0)
+
     page.get_by_role("button", name="Edit").click()
     page.get_by_role("button", name="Delete task").click()
     page.get_by_role("button", name="Yes, delete").click()

@@ -9,7 +9,9 @@ import account
 import api
 import dialogs
 import plan_view
+import today_view
 import views
+from labels import color_css, course_colors
 from texts import error_message, is_rtl, t
 
 # "wide" lets each screen set its own width below: narrow for logging in,
@@ -28,9 +30,18 @@ st.html(
       .wordmark { text-align: center; font-weight: 300; font-size: 2.3rem;
                   letter-spacing: .42em; text-transform: uppercase; margin-top: 1rem; }
       .wordmark.hero { font-size: 2.48rem; line-height: 1.5; margin-top: 12vh; }
-      .gold-rule { width: 56px; height: 1px; background: #B08D57; margin: .9rem auto 1.6rem; }
+      .gold-rule { width: 56px; height: 1px; background: #D4AF37; margin: .9rem auto 1.6rem; }
       .tagline { text-align: center; font-weight: 300; color: #7A7266; margin-bottom: 2rem; }
-      .tagline.notice { color: #B08D57; margin-bottom: .4rem; }
+      .tagline.notice { color: #8A6A00; margin-bottom: .4rem; }
+      /* Bright gold with dark letters: white ones are hard to read on it. */
+      button[kind="primary"], button[kind="primaryFormSubmit"] {
+        background: linear-gradient(180deg, #F0D889, #DDBB4C); border-color: #DDBB4C;
+        color: #3B2F0B; }
+      button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {
+        background: linear-gradient(180deg, #EBCF74, #D4AF37); border-color: #D4AF37;
+        color: #3B2F0B; }
+      [data-variant="segmented_control"][data-selected="true"] {
+        color: #4F400F !important; background: #FBF1CF !important; }
       .user-email { font-size: .85rem; color: #7A7266; margin: 0; }
       [data-testid="stExpander"] details { border-width: 0 0 1px 0; border-radius: 0; }
       /* Streamlit's "Press Enter to submit form" and "16/254" hints inside text fields:
@@ -43,6 +54,25 @@ st.html(
     """
 )
 
+# Jost has no Hebrew letters, so they come from Assistant, a light font that suits it.
+# Its faces are added to the name "Jost" for these characters only, which reaches every
+# widget without overriding any style. In Hebrew the digits come from it too: Jost's
+# are heavier and looked bold between Hebrew words.
+ASSISTANT = "https://fonts.gstatic.com/s/assistant/v24/2sDcZGJYnIjSi6H75xkz"
+FACES = [("amW5O7w", "U+0590-05FF, U+20AA, U+FB1D-FB4F")]
+if is_rtl():
+    FACES.append(("aGW5", "U+0030-0039"))
+st.html(
+    "<style>"
+    + "".join(
+        f"@font-face {{ font-family: Jost; font-weight: {weight}; font-display: swap;"
+        f" src: url({ASSISTANT}{name}.woff2) format('woff2'); unicode-range: {chars}; }}"
+        for name, chars in FACES
+        for weight in (300, 400, 500, 600)
+    )
+    + "</style>"
+)
+
 if is_rtl():
     # Hebrew reads right to left: the page and every dialog. The brand name stays
     # in English, and e-mail addresses and links stay left to right.
@@ -53,7 +83,11 @@ if is_rtl():
           .wordmark, .user-email, input[type="email"], code { direction: ltr; }
           /* Markdown sets each block's direction from its first letter, so an English
              course name would sit on the left of a Hebrew card. */
-          [data-testid="stMarkdownContainer"] { text-align: right; }
+          [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {
+            text-align: right; }
+          /* Assistant is lighter than Jost, so titles need one more step to stand out. */
+          .today-title, .today-head > :first-child, .plan-head,
+          [class*="-row-"] summary p > strong:first-child { font-weight: 600 !important; }
           /* Dates and times keep their digit order (27/10/2026, 09:00). */
           [data-testid="stDateInputField"], [data-testid="stTimeInputTimeDisplay"] {
             direction: ltr;
@@ -65,11 +99,6 @@ if is_rtl():
              outside; the views are listed in reverse below, so "By course" stays first
              when read from the right. */
           .st-key-lang-picker, .st-key-view, .st-key-page { direction: ltr; }
-          /* A toggle's knob slides to the right when on; right to left it would
-             slide out of its track, leaving only a gold bar. The label stays Hebrew. */
-          [data-testid="stCheckbox"] label > div:not([data-testid="stWidgetLabel"]) {
-            direction: ltr;
-          }
         </style>
         """
     )
@@ -147,16 +176,57 @@ st.html(
       /* The "+" card for a new course: one large, thin gold plus that fills it. */
       .st-key-new-course button { min-height: 11rem; }
       .st-key-new-course button p { font-size: 6rem; font-weight: 200; line-height: 1;
-                                    color: #B08D57; }
-      .st-key-new-course button:hover p { color: #8A6D3B; }
+                                    color: #D4AF37; }
+      .st-key-new-course button:hover p { color: #B8921E; }
       /* The study plan's "out of date" note, with its one update button. */
-      .st-key-plan-outdated { background: #FAF3E6; border-radius: .7rem;
+      .st-key-plan-outdated { background: #FDF7E3; border-radius: .7rem;
                               padding: .5rem .5rem .5rem .9rem; }
-      .st-key-plan-outdated p { color: #5C4419; margin: 0; }
+      .st-key-plan-outdated p { color: #4F400F; margin: 0; }
+      /* Today */
+      .st-key-today-card { background: #FDF9EC; border-radius: 1rem; gap: .5rem;
+                           padding: .9rem 1rem; margin: .4rem 0 .8rem; }
+      .today-head { display: flex; flex-wrap: wrap; justify-content: space-between;
+                    align-items: baseline; gap: .2rem 1rem; font-weight: 500; }
+      .today-title { font-size: .92rem; font-weight: 500; line-height: 1.3; }
+      .today-meta { font-size: .76rem; font-weight: 400; color: #6B655C; }
+      [class*="-today-"][class*="st-key-c"] {
+        background: #fff; border-radius: .7rem; padding: .5rem .8rem;
+        border-inline-start: .45rem solid var(--course); }
+      /* The clock: --sec grows by one each second, and the counters show it.
+         3C is an escaped less-than sign: Streamlit drops a style that has a tag in it. */
+      @property --sec { syntax: "\\3C integer>"; initial-value: 0; inherits: true; }
+      @keyframes tick { from { --sec: 0; } to { --sec: 360000; } }
+      .clock { direction: ltr; font-size: 1.1rem; font-variant-numeric: tabular-nums;
+               animation: tick 360000s steps(360000) forwards; }
+      .clock::after {
+        counter-reset: h calc(round(down, var(--sec) / 3600, 1))
+                       m calc(mod(round(down, var(--sec) / 60, 1), 60))
+                       s calc(mod(var(--sec), 60));
+        content: counter(h, decimal-leading-zero) ":" counter(m, decimal-leading-zero)
+                 ":" counter(s, decimal-leading-zero); }
+      /* A task: the course's color at the start, the title over a quiet line, and
+         the due date at the end. */
+      [class*="-row-"][class*="st-key-c"], [class*="-head-"][class*="st-key-c"] {
+        border-inline-start: .45rem solid var(--course); padding-inline-start: .6rem; }
+      [class*="-row-"] summary p { display: grid; grid-template-columns: 1fr auto;
+                                   column-gap: 1rem; align-items: center; }
+      [class*="-row-"] summary p > strong:first-child { font-weight: 500; }
+      [class*="-row-"] summary p > :nth-child(2) { grid-row: 2; font-size: .78rem; }
+      [class*="-row-"] summary p > :nth-child(3) { grid-area: 1 / 2 / 3 / 3;
+                                                   font-size: .85rem; }
+      /* In a course card or on a phone the date goes under the title instead. */
+      [class*="-row-"][class*="st-key-c"] { container-type: inline-size; }
+      @container (max-width: 24rem) {
+        [class*="-row-"] summary p { grid-template-columns: 1fr; }
+        [class*="-row-"] summary p > :nth-child(3) { grid-area: auto; }
+      }
+      [class*="-row-"] summary > span, [class*="-row-"] summary [data-testid="stMarkdownContainer"] {
+        width: 100%; }
     </style>
     <div class="wordmark">Smart Study Planner</div><div class="gold-rule"></div>
     """
 )
+st.html(f"<style>{color_css()}</style>")
 
 PAGES = {"tasks": "page_tasks", "plan": "page_plan"}
 VIEWS = {"course": "view_course", "urgency": "view_urgency"}
@@ -173,33 +243,27 @@ with st.container(horizontal=True, horizontal_alignment="center"):
     )
 page = page or "tasks"  # clicking the selected option again clears it
 
-if notice := st.session_state.pop("notice", None):
-    st.success(notice)
+# Always takes one place on the page. If it came and went, everything under it would
+# move by one, and Streamlit would draw it anew and close any open details.
+with st.container():
+    if notice := st.session_state.pop("notice", None):
+        st.success(notice)
 
 if page == "plan":
     plan_view.plan_page()
     st.stop()
 
-view_col, toggle_col, add_col = st.columns([2, 1.6, 1.4], vertical_alignment="center")
-view = view_col.segmented_control(
-    t("view"),
-    list(reversed(VIEWS)) if is_rtl() else list(VIEWS),
-    default="urgency",
-    format_func=lambda code: t(VIEWS[code]),
-    key="view",
-    label_visibility="collapsed",
-)
-view = view or "urgency"  # clicking the selected option again clears it
-include_done = toggle_col.toggle(t("show_finished"), value=True, key="include-done")
-
 backend = account.backend()
 try:
     with st.spinner(t("loading")):
         courses = backend.list_courses()
-        if view == "course":
-            groups = backend.list_tasks_by_course(include_done)
+        if st.session_state.get("view") == "course":
+            groups = backend.list_tasks_by_course()
+            tasks = [task for group in groups for task in group["tasks"]]
         else:
-            tasks = backend.list_tasks(include_done)
+            tasks = backend.list_tasks()
+        plan = backend.get_plan()
+        study = backend.study_today()
 except api.NotLoggedIn:
     account.end_session("session_ended")
 except api.BackendError as exc:
@@ -207,19 +271,32 @@ except api.BackendError as exc:
     st.stop()  # nothing else on this page works without the backend
 
 today = date.today()
-if add_col.button(
-    t("add_task"),
-    key="add-task",
-    type="primary",
-    icon=":material/add:",
-    width="stretch",
+colors = course_colors(courses)
+running = study["running"]
+if tasks:
+    today_view.today_card(plan, study, tasks, colors, today)
+
+with st.container(
+    key="tasks-bar",
+    horizontal=True,
+    horizontal_alignment="distribute",
+    vertical_alignment="center",
 ):
-    dialogs.open_dialog("add-task")
+    view = st.segmented_control(
+        t("view"),
+        list(reversed(VIEWS)) if is_rtl() else list(VIEWS),
+        default="urgency",
+        format_func=lambda code: t(VIEWS[code]),
+        key="view",
+        label_visibility="collapsed",
+        width="content",
+    )
+    if st.button(t("add_task"), key="add-task", type="primary", icon=":material/add:"):
+        dialogs.open_dialog("add-task")
 
-if view == "urgency":
-    views.urgency_view(tasks, courses, today)
-else:
-    views.course_grid(groups, courses, today)
+if view == "course":
+    views.course_grid(groups, colors, today, timer_on=running is not None)
+else:  # also when clicking the selected option again cleared it
+    views.urgency_view(tasks, courses, colors, today, timer_on=running is not None)
 
-loaded = tasks if view == "urgency" else [task for g in groups for task in g["tasks"]]
-dialogs.show_open(courses, loaded)
+dialogs.show_open(courses, tasks, running)

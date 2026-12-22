@@ -143,6 +143,7 @@ Sending a field that does not fit the task's type returns `422`.
 | `DELETE /tasks/{id}` | delete a task | 204 | 404 |
 | `POST /study/start` | start the study timer with `{"task_id"}` | 201 | 404, 409 one is already running, or the task is finished, 422 |
 | `POST /study/stop` | stop it and save the session; `{"minutes"}` corrects its length | 200 | 409 none is running, longer than the timer ran, or over 12 hours without `minutes`, 422 |
+| `POST /study/sessions` | add study time without the timer: `{"task_id", "minutes"}`, 1 to 720, counted today | 201 | 404, 422 |
 | `GET /study/today` | the running timer, and today's study minutes by task | 200 | |
 | `GET /tasks/{id}/sessions` | a task's study sessions, the latest first | 200 | 404 |
 | `DELETE /study/sessions/{id}` | delete a session, or cancel the running timer | 204 | 404 |
@@ -333,15 +334,19 @@ uv run streamlit run streamlit_app.py
 
 Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts until you log out or reload the page). The switch at the top chooses between two screens, **Tasks and exams** (shown first) and **Weekly study plan**. Each screen has one main action; quieter actions and details open on demand.
 
-**Tasks and exams:** **By due date** shows one numbered list, the nearest due date first (open items before finished ones). **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. Open a task to see its details, mark it done, or **Edit** it: the edit form also changes its status and deletes it.
+**Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
+
+**Today**, the card on top of the tasks, shows what the weekly plan holds for today and how much was studied. **Start timer** measures study time; the clock ticks in the browser with CSS, so the page does not run again every second. The timer is optional: **Add study time** enters it by hand, and marking a task as done needs neither. A wrong entry can be deleted in the same dialog, and a timer left on for over 12 hours asks how long was really studied.
+
+Each course has one pastel color, the same in the list, the course cards and the weekly plan. It follows the order the courses were added, so a new course never changes the others; after eight courses the colors repeat.
 
 **Weekly study plan:**
 
 - **Free study time** opens a dialog for the hours free on each day of the week (in half hours), the dates with no study time (chosen from the next 8 weeks), and an optional note for the plan. Before it is saved, it is the screen's main action.
-- **Create study plan**, or **Update study plan** once there is one, asks the backend for a plan from the open tasks; it can take up to a minute, so the page shows a spinner.
+- **Create study plan** asks the backend for a plan from the open tasks; it can take up to a minute, so the page shows a spinner.
 - The week is a grid of day cards, Sunday to Saturday (right to left in Hebrew), as many per row as the screen fits. Each card shows the day's free time and what to study, for which course, for how long, in words such as "1.5 hours" or "שעה וחצי".
 - Each task has one line on what the plan checked, in planning words: all of its study time is in the plan, the plan is still some hours short before the due date, it needs an estimate, its date has passed, or it is due after 8 weeks. Opening it shows the study time needed, in the plan (and this week), and still missing.
-- When tasks or free time change, or the plan's first day passes, a short note says the plan is out of date, with the one **Update study plan** button next to it. The plan is never rebuilt without that click.
+- When tasks or free time change, or the plan's first day passes, a short note says so, with the one **Update study plan** button next to it. While nothing changed there is no such button; **Plan the week again**, under the details, builds it anyway. The plan is never rebuilt without a click.
 - **Details**, at the bottom, says the hours are planned study time based on the user's estimates, not work done, and whether the AI model arranged the week or the planning rules calculated it, and why.
 - If the AI service is down or its answer cannot be used, a short sentence says the previous plan is kept; the technical cause is under **Technical details**.
 
@@ -362,6 +367,7 @@ uv run ruff check .
 
 `tests/test_app.py` runs the page with Streamlit's `AppTest` (no browser) and fakes the backend with `respx`, so each state can be produced on demand: the landing screen, log in and sign up (including a wrong password and a validation error), both views and the empty state, the backend being down, an expired session, a write whose reply was lost, and the exact JSON the forms send with the user's token.
 `tests/test_plan_page.py` covers the weekly study plan the same way: the one main action in each state (no free time yet, no plan yet, a plan, an outdated plan with a single update button), the day cards (with titles escaped as HTML), each task's planning line and its breakdown, the details, the exact free time JSON sent, a 422 in words, the AI service down (503) or answering badly (502) with the saved plan still shown and technical details on demand, the backend down, the 100-second timeout, Hebrew, and Hebrew durations.
+`tests/test_today.py` covers the Today card (what it says in each state of the plan), the timer (start, stop, under a minute, forgotten), study time added by hand and deleted, and marking done and back.
 `tests/test_boundary.py` checks that only `api.py` talks HTTP.
 
 #### End-to-end test in a real browser
@@ -521,13 +527,14 @@ backend/
 frontend/
   streamlit_app.py the page Streamlit runs: loads data, picks a screen
   account.py       landing screen, log in, sign up, log out
-  views.py         the screens: numbered list, and course cards with their tasks
+  views.py         the task lists: by due date, and course cards with their tasks
+  today_view.py    the Today card: today's plan, the timer, and study time
   plan_view.py     Weekly study plan: the free time dialog, creating a plan, day cards, each task's planning line
   dialogs.py       pop-up forms: add/edit task, add/rename/delete course
-  labels.py        names, icons and due-date wording
+  labels.py        names, course colors and due-date wording
   texts.py         every interface text in English and Hebrew, and the current language
   api.py           every HTTP call to the backend, with user-facing error messages
-  .streamlit/config.toml  theme: white and gold, Jost font, round buttons, 20 px base size
+  .streamlit/config.toml  theme: white and gold, Jost font (Assistant for Hebrew), round buttons, 20 px base size
   Dockerfile
 ai-service/
   app/

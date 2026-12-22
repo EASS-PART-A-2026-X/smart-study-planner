@@ -7,7 +7,7 @@ import streamlit as st
 import account
 import api
 from labels import STATUSES, TYPES, plain, status_name, type_name
-from texts import error_message, t
+from texts import day_label, error_message, study_time, t
 
 # Which dialog is open lives in session state, and show_open() draws it on
 # every run until it is saved or dismissed. A dialog drawn only in the run of
@@ -27,6 +27,11 @@ def notify(message: str) -> None:
     close_dialog()
     st.session_state["notice"] = message
     st.rerun()
+
+
+def notify_study_time(session: api.StudySession) -> None:
+    added = study_time(session["minutes"])
+    notify(t("time_added", time=added, title=plain(session["title"])))
 
 
 def or_none(text: str) -> str | None:
@@ -258,12 +263,102 @@ def edit_course(course: api.Course, has_tasks: bool) -> None:
             notify(t("course_deleted", name=plain(course["name"])))
 
 
+def length_fields(key: str, minutes: int) -> int:
+    """Hours and minutes side by side; returns the total in minutes."""
+    hours_col, minutes_col = st.columns(2)
+    hours = hours_col.number_input(
+        t("hours_field"), 0, 12, minutes // 60, key=f"{key}-hours"
+    )
+    rest = minutes_col.number_input(
+        t("minutes_field"), 0, 59, minutes % 60, step=5, key=f"{key}-minutes"
+    )
+    return hours * 60 + rest
+
+
+def log_time(task: api.Task, minutes: int) -> None:
+    """Add study time without the timer, and remove a wrong entry."""
+    tid = task["id"]
+    st.caption(t("log_time_intro", title=plain(task["title"])))
+    with st.form(f"log-{tid}", border=False):
+        # An hour, unless today's plan says how much is left.
+        total = length_fields("log", minutes if 0 < minutes <= 12 * 60 else 60)
+        if st.form_submit_button(
+            t("log_time_save"), type="primary", key="log-submit", width="stretch"
+        ):
+            if not total:
+                st.warning(t("need_length"))
+                return
+            try:
+                added = account.backend().add_study_time(tid, total)
+            except api.BackendError as exc:
+                st.error(error_message(exc))
+            else:
+                notify_study_time(added)
+    if not task["studied_minutes"]:
+        return
+    with st.expander(t("earlier_time", time=study_time(task["studied_minutes"]))):
+        try:
+            sessions = account.backend().task_sessions(tid)
+        except api.BackendError as exc:
+            st.error(error_message(exc))
+            return
+        for session in sessions:
+            if not session["minutes"]:  # still running, or nothing
+                continue
+            day = day_label(datetime.fromisoformat(session["started_at"]).date())
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.caption(f"{day}: {study_time(session['minutes'])}", width="stretch")
+                if st.button(
+                    "",
+                    key=f"delete-session-{session['id']}",
+                    type="tertiary",
+                    icon=":material/delete:",
+                    help=t("delete_time"),
+                ):
+                    try:
+                        account.backend().delete_session(session["id"])
+                    except api.BackendError as exc:
+                        st.error(error_message(exc))
+                    else:
+                        st.rerun()  # the dialog stays open, with new totals
+
+
+def stop_forgotten_timer(running: api.StudySession) -> None:
+    """A timer over 12 hours was most likely forgotten: ask, never guess."""
+    st.caption(t("forgotten_intro", title=plain(running["title"])))
+    with st.form("stop-timer", border=False):
+        total = length_fields("stop", 60)
+        if st.form_submit_button(
+            t("log_time_save"), type="primary", key="stop-submit", width="stretch"
+        ):
+            if not total:
+                st.warning(t("need_length"))
+                return
+            try:
+                saved = account.backend().stop_timer(total)
+            except api.BackendError as exc:
+                st.error(error_message(exc))
+            else:
+                notify_study_time(saved)
+    if st.button(t("timer_discard"), key="timer-discard", type="tertiary"):
+        try:
+            account.backend().delete_session(running["id"])
+        except api.BackendError as exc:
+            st.error(error_message(exc))
+        else:
+            notify(t("timer_discarded"))
+
+
 def open_as(title_key: str, body, *args, width: str = "small") -> None:
     """Draw `body` as a dialog titled in the current language."""
     st.dialog(t(title_key), width=width, on_dismiss=close_dialog)(body)(*args)
 
 
-def show_open(courses: list[api.Course], tasks: list[api.Task]) -> None:
+def show_open(
+    courses: list[api.Course],
+    tasks: list[api.Task],
+    running: api.StudySession | None = None,
+) -> None:
     """Draw the open dialog, if any. The page calls this once, at the end of every run."""
     dialog = st.session_state.get("dialog")
     if dialog is None:
@@ -279,12 +374,19 @@ def show_open(courses: list[api.Course], tasks: list[api.Task]) -> None:
             )
         case "add-course":
             open_as("dlg_new_course", add_course)
-        case "edit-task":
+        case "stop-timer":
+            if running is None:  # stopped in another tab
+                close_dialog()
+            else:
+                open_as("dlg_stop_timer", stop_forgotten_timer, running)
+        case "edit-task" | "log-time":
             task = next(
                 (item for item in tasks if item["id"] == dialog["task_id"]), None
             )
-            if task is None:  # e.g. hidden by "Show finished"
+            if task is None:  # e.g. deleted in another tab
                 close_dialog()
+            elif dialog["name"] == "log-time":
+                open_as("dlg_log_time", log_time, task, dialog.get("minutes", 0))
             else:
                 open_as("dlg_edit_task", edit_task, task, courses, width="medium")
         case "edit-course":

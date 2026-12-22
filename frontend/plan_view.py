@@ -13,7 +13,7 @@ import streamlit as st
 import account
 import api
 import dialogs
-from labels import plain
+from labels import course_colors, plain
 from texts import date_time, day_label, duration, error_message, separator, t
 
 # The Israeli week: the free time dialog lists the days from Sunday.
@@ -31,14 +31,14 @@ WEEK_STYLE = """
                gap: .6rem; margin: .4rem 0 1.2rem; }
   .plan-day { border: 1px solid rgba(49, 51, 63, .15); border-radius: .7rem;
               padding: .6rem .75rem; }
-  .plan-day.today { border-color: #B08D57; }
+  .plan-day.today { border-color: #D4AF37; border-width: 2px; }
   .plan-day.off { background: #F7F5F0; border-color: transparent; }
   .plan-head { font-weight: 500; font-size: .8rem; }
   .plan-free { font-size: .68rem; color: #7A7266; margin-bottom: .3rem; }
-  .plan-block { border-inline-start: 2px solid #B08D57; padding-inline-start: .5rem;
+  .plan-block { background: var(--course); border-radius: .5rem; padding: .35rem .5rem;
                 margin: .4rem 0; }
   .plan-title { font-size: .78rem; line-height: 1.3; }
-  .plan-meta { font-size: .68rem; color: #7A7266; }
+  .plan-meta { font-size: .68rem; color: #57524A; }
 </style>
 """
 
@@ -104,7 +104,7 @@ def study_hours(limits: api.Constraints) -> None:
 
 
 def build_button(plan: api.Plan | None) -> bool:
-    """Create or Update: the page's primary action once free time is set."""
+    """Create, or Update once something changed: then it is the primary action."""
     return st.button(
         t("rebuild_plan") if plan else t("build_plan"),
         key="build-plan",
@@ -146,8 +146,10 @@ def source_line(plan: api.Plan) -> str:
     return t("plan_by_rules")
 
 
-def week(plan: api.Plan) -> None:
-    """Seven day cards: what to study, for which course, and for how long."""
+def week(plan: api.Plan, colors: dict[str, str]) -> None:
+    """Seven day cards: what to study, for which course, and for how long.
+
+    `colors` is by course name: a plan keeps the names from when it was made."""
     today = date.today()
     cards = []
     for day in plan["days"]:
@@ -163,10 +165,11 @@ def week(plan: api.Plan) -> None:
         if when == today:
             free = t("due_today").capitalize() + " · " + free
         blocks = "".join(
-            '<div class="plan-block">'
+            f'<div class="plan-block {colors.get(block["course"], "cx")}">'
             f'<div class="plan-title">{html.escape(block["title"])}</div>'
-            f'<div class="plan-meta">{html.escape(block["course"])} · '
-            f"{html.escape(duration(block['hours']))}</div></div>"
+            f'<div class="plan-meta">{html.escape(block["course"])}</div>'
+            f'<div class="plan-meta">{html.escape(duration(block["hours"]))}</div>'
+            "</div>"
             for block in day["blocks"]
         )
         today_class = " today" if when == today else ""
@@ -211,7 +214,7 @@ def breakdown(item: dict, due_word: str) -> None:
         st.caption(t("detail_short_hint"))
 
 
-def standing(plan: api.Plan) -> None:
+def standing(plan: api.Plan, colors: dict[str, str]) -> None:
     st.markdown(f"##### {t('plan_tasks')}")
     for item in plan["tasks"]:
         due_word = t("due_word_exam" if item["type"] == "exam" else "due_word_task")
@@ -222,15 +225,24 @@ def standing(plan: api.Plan) -> None:
         label = separator().join(
             [bold(plain(item["title"])), plain(item["course"]), due, line]
         )
-        with st.expander(label):
+        color = colors.get(item["course"], "cx")
+        row = st.container(key=f"{color}-head-plan-{item['task_id']}")
+        with row, st.expander(label):
             breakdown(item, due_word)
 
 
-def details(plan: api.Plan) -> None:
+def details(plan: api.Plan) -> bool:
+    """How the plan was made. An up-to-date plan can be planned again from here."""
     made = date_time(datetime.fromisoformat(plan["created_at"]))
     with st.expander(t("plan_made", when=made) + separator() + t("plan_details")):
         st.caption(t("plan_basis"))
         st.caption(source_line(plan))
+        return not plan["outdated"] and st.button(
+            t("plan_again"),
+            key="plan-again",
+            type="tertiary",
+            icon=":material/refresh:",
+        )
 
 
 def plan_page() -> None:
@@ -239,6 +251,7 @@ def plan_page() -> None:
     try:
         limits = backend.get_constraints()
         plan = backend.get_plan()
+        courses = backend.list_courses()
     except api.NotLoggedIn:
         account.end_session("session_ended")
     except api.BackendError as exc:
@@ -262,7 +275,7 @@ def plan_page() -> None:
             icon=":material/schedule:",
         ):
             dialogs.open_dialog("study-hours")
-        if limits["saved"] and not outdated:
+        if limits["saved"] and plan is None:
             clicked = build_button(plan)
     if outdated:
         # The update button lives here only, so there is never a second one.
@@ -279,9 +292,12 @@ def plan_page() -> None:
     elif plan is None:
         st.caption(t("plan_none_yet"))
     if plan is not None:
-        week(plan)
-        standing(plan)
-        details(plan)
+        by_id = course_colors(courses)
+        colors = {course["name"]: by_id[course["id"]] for course in courses}
+        week(plan, colors)
+        standing(plan, colors)
+        if details(plan):
+            build()
 
     if st.session_state.get("dialog", {}).get("name") == "study-hours":
         dialogs.open_as("dlg_study_hours", study_hours, limits, width="medium")

@@ -37,7 +37,8 @@ TEXTS: dict[str, dict[str, str]] = {
     "view": {"en": "View", "he": "תצוגה"},
     "view_course": {"en": "By course", "he": "לפי קורס"},
     "view_urgency": {"en": "By due date", "he": "לפי מועד"},
-    "show_finished": {"en": "Show completed", "he": "להציג גם מה שהושלם"},
+    "finished_count": {"en": "Completed or past ({n})", "he": "הושלמו או עברו ({n})"},
+    "nothing_open": {"en": "Nothing open right now.", "he": "אין כרגע מטלות פתוחות."},
     "add_task": {"en": "Add a task or exam", "he": "הוספת מטלה או מבחן"},
     "loading": {"en": "Loading...", "he": "טוען..."},
     "welcome": {
@@ -59,8 +60,68 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "קובץ או תיקייה במחשב (מעתיקים את הנתיב ומדביקים בסייר הקבצים):",
     },
     "mark_done": {"en": "Mark as done", "he": "סימון כבוצע"},
+    "mark_not_done": {"en": "Mark as not done", "he": "ביטול הסימון כבוצע"},
     "edit": {"en": "Edit", "he": "עריכה"},
-    "hours": {"en": "{h} h", "he": "{h} שעות"},
+    "estimate": {"en": "estimated {h}", "he": "הערכה: {h}"},
+    # ---- Today, the timer and study time ----
+    "today_title": {"en": "Today", "he": "היום"},
+    "today_planned": {"en": "{h} in the plan", "he": "{h} בתוכנית"},
+    "today_total": {"en": "in today's plan: {h}", "he": "בתוכנית להיום: {h}"},
+    "today_free": {
+        "en": "No study time is planned for today.",
+        "he": "אין זמן לימוד בתוכנית להיום.",
+    },
+    "today_no_plan": {
+        "en": "Once you have a weekly plan, today's part shows here.",
+        "he": "אחרי שתהיה תוכנית שבועית, החלק של היום יופיע כאן.",
+    },
+    "today_make_plan": {
+        "en": "Go to the weekly plan",
+        "he": "מעבר לתוכנית השבועית",
+    },
+    "today_outdated": {
+        "en": "Something changed since the plan was made.",
+        "he": "משהו השתנה מאז שהתוכנית נוצרה.",
+    },
+    "today_open_plan": {"en": "Update the plan", "he": "מעבר לעדכון התוכנית"},
+    "studied": {"en": "studied {time}", "he": "זמן שנלמד: {time}"},
+    "studied_of": {
+        "en": "studied {time} of {h}",
+        "he": "זמן שנלמד: {time} מתוך {h}",
+    },
+    "timer_start": {"en": "Start timer", "he": "הפעלת טיימר"},
+    "timer_stop": {"en": "Stop", "he": "עצירה"},
+    "timer_since": {"en": "Running since {when}", "he": "פועל מאז {when}"},
+    "timer_too_short": {
+        "en": "That was less than a minute, so nothing was added.",
+        "he": "עברה פחות מדקה, ולכן לא נוסף זמן לימוד.",
+    },
+    "timer_discard": {"en": "Discard this timer", "he": "מחיקת הטיימר בלי לשמור"},
+    "timer_discarded": {"en": "The timer was discarded.", "he": "הטיימר נמחק."},
+    "log_time": {"en": "Add study time", "he": "הוספת זמן לימוד"},
+    "log_time_help": {
+        "en": "For studying without the timer",
+        "he": "ללימוד בלי הטיימר",
+    },
+    "log_time_intro": {
+        "en": "How long did you study for {title} today?",
+        "he": "כמה זמן למדת היום? ({title})",
+    },
+    "log_time_save": {"en": "Save", "he": "שמירה"},
+    "hours_field": {"en": "Hours", "he": "שעות"},
+    "minutes_field": {"en": "Minutes", "he": "דקות"},
+    "need_length": {"en": "Enter how long.", "he": "צריך להזין כמה זמן."},
+    "earlier_time": {"en": "Added so far: {time}", "he": "נרשם עד עכשיו: {time}"},
+    "delete_time": {"en": "Delete this entry", "he": "מחיקת הרישום הזה"},
+    "time_added": {
+        "en": "Added {time} to {title}.",
+        "he": "נוסף זמן לימוד: {time}, {title}",
+    },
+    "forgotten_intro": {
+        "en": "The timer for {title} has been on for more than 12 hours. "
+        "How long did you really study?",
+        "he": "הטיימר פועל כבר יותר מ-12 שעות ({title}). כמה זמן למדת בפועל?",
+    },
     # ---- Task types and statuses ----
     "type_exam": {"en": "Exam", "he": "מבחן"},
     "type_submission": {"en": "Submission", "he": "מטלת הגשה"},
@@ -119,6 +180,9 @@ TEXTS: dict[str, dict[str, str]] = {
     "saved": {"en": "Saved {title}.", "he": "נשמר: {title}"},
     "deleted": {"en": "Deleted {title}.", "he": "נמחק: {title}"},
     "marked_done": {"en": "Marked {title} as done.", "he": "סומן כבוצע: {title}"},
+    "marked_not_done": {"en": "{title} is open again.", "he": "חזר לרשימה: {title}"},
+    "dlg_log_time": {"en": "Add study time", "he": "הוספת זמן לימוד"},
+    "dlg_stop_timer": {"en": "Stop the timer", "he": "עצירת הטיימר"},
     "save_changes": {"en": "Save changes", "he": "שמירת השינויים"},
     "delete_task": {"en": "Delete task", "he": "מחיקה"},
     "confirm_delete": {
@@ -217,9 +281,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "לא הייתה גישה למודל ה-AI",
     },
     "plan_outdated": {
-        "en": "The plan is out of date: something changed in your tasks or free time since it was made.",
-        "he": "התוכנית לא מעודכנת: משהו השתנה במטלות או בזמן הפנוי מאז שנוצרה.",
+        "en": "Your tasks, free time or the date changed since this plan was made. "
+        "Update it to plan the week again.",
+        "he": "המטלות, הזמן הפנוי או התאריך השתנו מאז שהתוכנית נוצרה. "
+        "העדכון יתכנן את השבוע מחדש.",
     },
+    "plan_again": {"en": "Plan the week again", "he": "תכנון השבוע מחדש"},
     "plan_tasks": {
         "en": "Tasks and exams in the plan",
         "he": "המטלות והמבחנים בתוכנית",
@@ -356,6 +423,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Set your free study hours first.",
         "he": "קודם צריך להגדיר את שעות הלימוד.",
     },
+    "err_timer_running": {
+        "en": "A timer is already running. Stop it first.",
+        "he": "כבר פועל טיימר. קודם צריך לעצור אותו.",
+    },
+    "err_no_timer": {"en": "No timer is running.", "he": "אין טיימר פעיל."},
+    "err_timer_shorter": {
+        "en": "The timer ran for less time than that.",
+        "he": "הטיימר פעל פחות זמן מזה.",
+    },
+    "err_task_finished": {
+        "en": "This task is already finished.",
+        "he": "המטלה כבר הסתיימה.",
+    },
     "please_fix": {"en": "Please fix: ", "he": "יש לתקן: "},
 }
 
@@ -382,6 +462,10 @@ BACKEND_MESSAGES = {
     "This course still has tasks": "err_course_has_tasks",
     "Not logged in": "err_session",
     "Set your free study hours first": "err_need_hours",
+    "A timer is already running": "err_timer_running",
+    "No timer is running": "err_no_timer",
+    "The timer has run for only": "err_timer_shorter",
+    "This task is already finished": "err_task_finished",
 }
 
 WEEKDAYS_HE = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
@@ -438,6 +522,19 @@ def duration(hours: float) -> str:
             return "חצי שעה" if half else "0 שעות"
         return f"{words} וחצי" if half else words
     return "1 hour" if hours == 1 else f"{hours:g} hours"
+
+
+def study_time(minutes: int) -> str:
+    """Measured time in words, to the minute: '1 hour 20 minutes', 'שעה ו-20 דקות'."""
+    hours, rest = divmod(minutes, 60)
+    if hours and rest in (0, 30):
+        return duration(minutes / 60)
+    if language() == "he":
+        short = "דקה" if rest == 1 else f"{rest} דקות"
+        joined = "ודקה" if rest == 1 else f"ו-{rest} דקות"
+        return f"{duration(hours)} {joined}" if hours else short
+    short = "1 minute" if rest == 1 else f"{rest} minutes"
+    return f"{duration(hours)} {short}" if hours else short
 
 
 def _problem_he(problem: str) -> str:

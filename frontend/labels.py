@@ -7,15 +7,20 @@ import api
 from texts import date_time, t
 
 TYPES = ["exam", "submission", "online_quiz", "homework", "project"]
-TYPE_ICONS = {
-    "exam": ":material/school:",
-    "submission": ":material/upload_file:",
-    "online_quiz": ":material/computer:",
-    "homework": ":material/edit_note:",
-    "project": ":material/folder:",
-}
 STATUSES = ["todo", "in_progress", "done"]
-FINISHED = ("done", "past")  # no more work needed: sorted last, can be hidden
+FINISHED = ("done", "past")  # no more work needed: sorted last, folded away
+
+# One very light pastel per course, the same on every screen. After eight courses they repeat.
+COURSE_COLORS = [
+    "#FCE4EC",  # pink
+    "#DFF0FA",  # light blue
+    "#FDF3D0",  # yellow
+    "#E2F4E9",  # mint
+    "#ECE7F9",  # lavender
+    "#FEE9DA",  # peach
+    "#DEF2F2",  # aqua
+    "#F5E6F5",  # lilac
+]
 
 # Every ASCII punctuation mark, prefixed with a backslash.
 MARKDOWN_ESCAPES = str.maketrans({c: "\\" + c for c in string.punctuation})
@@ -24,6 +29,24 @@ MARKDOWN_ESCAPES = str.maketrans({c: "\\" + c for c in string.punctuation})
 def plain(text: str) -> str:
     """Escape Markdown so user text is shown, not interpreted."""
     return text.translate(MARKDOWN_ESCAPES)
+
+
+def course_colors(courses: list[api.Course]) -> dict[int, str]:
+    """A color name ("c0", "c1"...) for each course id, in the order the courses
+    were added, so a new course never changes the colors of the others."""
+    ids = sorted(course["id"] for course in courses)
+    return {cid: f"c{n % len(COURSE_COLORS)}" for n, cid in enumerate(ids)}
+
+
+def color_css() -> str:
+    """--course holds the color inside anything keyed or classed with its name."""
+    return "\n".join(
+        f'.{name}, [class*="st-key-{name}-"] {{ --course: {color}; }}'
+        for name, color in [
+            *((f"c{n}", color) for n, color in enumerate(COURSE_COLORS)),
+            ("cx", "#F6F3EC"),  # a course that no longer has this name
+        ]
+    )
 
 
 def type_name(code: str) -> str:
@@ -54,7 +77,7 @@ def countdown(task: api.Task, today: date) -> str:
     if days < 0:
         return f":red[{t('overdue_many', n=-days)}]"
     if days == 0:
-        return f":primary[**{t('due_today')}**]"
+        return f":yellow[**{t('due_today')}**]"
     if days == 1:
-        return f":primary[**{t('due_tomorrow')}**]"
-    return t("due_in_days", n=days)
+        return f":yellow[**{t('due_tomorrow')}**]"
+    return f":gray[{t('due_in_days', n=days)}]"
