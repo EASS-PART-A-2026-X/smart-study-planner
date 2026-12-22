@@ -17,6 +17,8 @@ textColor = "#2A2723"
 borderColor = "#E9E1D1"              # thin warm lines instead of grey boxes
 linkColor = "#8A6A00"                 # darker, to be readable as text
 yellowTextColor = "#8A6A00"           # "today" and "tomorrow"
+blueBackgroundColor = "#F8F5EF"      # notes, in the same cream
+blueTextColor = "#4F493F"
 greenBackgroundColor = "#F8F5EF"     # success messages: the cream of a hovered row
 greenTextColor = "#6B5300"           # dark gold, readable on cream
 # Jost has no Hebrew letters; streamlit_app.py adds them from the font Assistant.

@@ -8,7 +8,7 @@ confirming. A confirmed list is saved completely or not at all.
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app import db
@@ -55,11 +55,21 @@ class Suggestion(BaseModel):
     # What to check or fill in: the AI service's flags, and no_course, no_date,
     # no_time, in_the_past, may_exist, unchanged.
     review: list[str]
+    # The courses where a similar task is already saved. When the text names no
+    # course, the user's choice decides whether this may be a duplicate.
+    exists_in: list[int]
 
 
 class ImportPreview(BaseModel):
     suggestions: list[Suggestion]
     partly_read: bool  # a long text: only the parts about tasks were read
+
+
+class NewItem(TaskCreate):
+    """A task to add. A likely duplicate is refused unless the user, who was told
+    about it, chose to add it anyway."""
+
+    duplicate_ok: bool = False
 
 
 class DateChange(BaseModel):
@@ -74,7 +84,7 @@ class ImportConfirm(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    create: list[TaskCreate] = Field(default_factory=list, max_length=100)
+    create: list[NewItem] = Field(default_factory=list, max_length=100)
     move: list[DateChange] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
@@ -87,9 +97,41 @@ class ImportConfirm(BaseModel):
         return self
 
 
+def similar(title: str, type_: TaskType, day: date | None, task: TaskPublic) -> bool:
+    """Whether a new item looks like `task`, if both are in the same course."""
+    return plain(task.title) == plain(title) or (
+        task.type == type_ and task.due_at.date() == day
+    )
+
+
+def repeated(create: list[NewItem], saved: list[TaskPublic]) -> list[int]:
+    """The places in `create` of likely duplicates the user has not approved: of a
+    saved task, or of an item before it with the same title and day."""
+    places, before = [], set()
+    for n, item in enumerate(create):
+        day = item.due_at.date()
+        itself = (item.course_id, plain(item.title), day)
+        if not item.duplicate_ok and (
+            itself in before
+            or any(
+                task.course_id == item.course_id
+                and similar(item.title, item.type, day, task)
+                for task in saved
+            )
+        ):
+            places.append(n)
+        before.add(itself)
+    return places
+
+
 def suggestion(item: FoundItem, tasks: dict[int, TaskPublic], today: date):
     task = tasks.get(item.task_id)
     course_id = task.course_id if task else item.course_id
+    exists_in = {
+        other.course_id
+        for other in tasks.values()
+        if task is None and similar(item.title, item.type, item.date, other)
+    }
     review = [flag.value for flag in item.flags]
     if course_id is None:
         review.append("no_course")
@@ -103,14 +145,7 @@ def suggestion(item: FoundItem, tasks: dict[int, TaskPublic], today: date):
         same_day = item.date == task.due_at.date()
         if same_day and item.time in (None, f"{task.due_at:%H:%M}"):
             review.append("unchanged")
-    elif any(
-        other.course_id == course_id
-        and (
-            plain(other.title) == plain(item.title)
-            or (other.type == item.type and other.due_at.date() == item.date)
-        )
-        for other in tasks.values()
-    ):
+    elif course_id in exists_in:
         review.append("may_exist")
     return Suggestion(
         **item.model_dump(include={"quote", "title", "type", "date", "time"}),
@@ -118,6 +153,7 @@ def suggestion(item: FoundItem, tasks: dict[int, TaskPublic], today: date):
         course_id=course_id,
         task=task,
         review=review,
+        exists_in=sorted(exists_in),
     )
 
 
@@ -193,11 +229,24 @@ def preview_pdf(
 def confirm(
     body: ImportConfirm, session: db.SessionDep, user: CurrentUser
 ) -> list[TaskPublic]:
-    """Save what the user approved: everything, or nothing if any part is wrong."""
+    """Save what the user approved: everything, or nothing if any part is wrong.
+
+    Duplicates are checked again here: the course may have been chosen, or the task
+    saved, after the preview. A 409 names their places in `create`."""
+    saved = user_tasks(session, user, include_done=True)
     # autoflush off: a later item that fails must leave nothing behind.
     with session.no_autoflush:
         try:
-            tasks = [new_task(session, user, task) for task in body.create]
+            tasks = [
+                new_task(
+                    session,
+                    user,
+                    TaskCreate.model_validate(
+                        item.model_dump(exclude={"duplicate_ok"})
+                    ),
+                )
+                for item in body.create
+            ]
             tasks += [
                 change_task(
                     session,
@@ -207,6 +256,14 @@ def confirm(
                 )
                 for change in body.move
             ]
+            if places := repeated(body.create, saved):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    detail={
+                        "message": "Some items may already be saved.",
+                        "repeated": places,
+                    },
+                )
         except Exception:
             session.rollback()
             raise

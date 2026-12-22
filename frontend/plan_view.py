@@ -121,19 +121,7 @@ def build() -> None:
     except api.NotLoggedIn:
         account.end_session("session_ended")
     except api.BackendError as exc:
-        technical = {
-            "ai_unavailable": "tech_unavailable",
-            "ai_bad_output": "tech_bad_output",
-        }
-        if exc.code in technical:
-            failed = (
-                "plan_failed" if exc.code == "ai_unavailable" else "plan_failed_bad"
-            )
-            st.error(t(failed))
-            with st.expander(t("tech_details")):
-                st.caption(t(technical[exc.code]))
-        else:
-            st.error(error_message(exc))
+        dialogs.show_ai_error(exc, "plan_failed", "plan_failed_bad")
     else:
         dialogs.notify(t("plan_built"))
 

@@ -8,6 +8,7 @@ import streamlit as st
 import account
 import api
 import dialogs
+import import_view
 import plan_view
 import today_view
 import views
@@ -98,7 +99,17 @@ if is_rtl():
           /* The two switches lay out left to right, so their rounded ends stay on the
              outside; the views are listed in reverse below, so "By course" stays first
              when read from the right. */
-          .st-key-lang-picker, .st-key-view, .st-key-page { direction: ltr; }
+          .st-key-lang-picker, .st-key-view, .st-key-page,
+          .st-key-import-kind { direction: ltr; }
+          .st-key-import-kind [data-testid="stButtonGroup"] { align-items: flex-end; }
+          .st-key-import-kind p { direction: rtl; }
+          /* The file field's built-in English, in Hebrew. */
+          [data-testid="stFileUploaderDropzone"] > span button p,
+          [data-testid="stFileUploaderDropzoneInstructions"] span { font-size: 0; }
+          [data-testid="stFileUploaderDropzone"] > span button p::after {
+            content: "בחירת קובץ"; font-size: .88rem; }
+          [data-testid="stFileUploaderDropzoneInstructions"] span::after {
+            content: "PDF, עד 5 מגה"; font-size: .8rem; }
         </style>
         """
     )
@@ -204,6 +215,16 @@ st.html(
                        s calc(mod(var(--sec), 60));
         content: counter(h, decimal-leading-zero) ":" counter(m, decimal-leading-zero)
                  ":" counter(s, decimal-leading-zero); }
+      /* The import window: one item under another, facts and doubts as small tags. */
+      [class*="st-key-import-"][class*="-item"] {
+        border-bottom: 1px solid #E9E1D1; padding-bottom: .4rem; gap: .2rem; }
+      [class*="-item"] [data-testid="stExpander"] details { border: 0; }
+      /* A pasted text reads in its own direction, whatever the interface's is. */
+      .st-key-import-text textarea { unicode-bidi: plaintext; }
+      .tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+      .tag { font-size: .74rem; border-radius: 1rem; padding: .1rem .6rem;
+             background: #F6F3EC; color: #4F493F; }
+      .tag.warn { background: #FBF1CF; color: #6B4A00; }
       /* A task: the course's color at the start, the title over a quiet line, and
          the due date at the end. */
       [class*="-row-"][class*="st-key-c"], [class*="-head-"][class*="st-key-c"] {
@@ -291,12 +312,22 @@ with st.container(
         label_visibility="collapsed",
         width="content",
     )
-    if st.button(t("add_task"), key="add-task", type="primary", icon=":material/add:"):
-        dialogs.open_dialog("add-task")
+    with st.container(horizontal=True, width="content", gap="small"):
+        if courses and st.button(
+            t("import"), key="import-open", icon=":material/description:"
+        ):
+            dialogs.open_dialog("import")
+        if st.button(
+            t("add_task"), key="add-task", type="primary", icon=":material/add:"
+        ):
+            dialogs.open_dialog("add-task")
 
 if view == "course":
     views.course_grid(groups, colors, today, timer_on=running is not None)
 else:  # also when clicking the selected option again cleared it
     views.urgency_view(tasks, courses, colors, today, timer_on=running is not None)
 
-dialogs.show_open(courses, tasks, running)
+if st.session_state.get("dialog", {}).get("name") == "import":
+    dialogs.open_as("dlg_import", import_view.window, courses, width="medium")
+else:
+    dialogs.show_open(courses, tasks, running)

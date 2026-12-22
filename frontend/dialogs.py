@@ -34,6 +34,23 @@ def notify_study_time(session: api.StudySession) -> None:
     notify(t("time_added", time=added, title=plain(session["title"])))
 
 
+def show_ai_error(exc: api.BackendError, no_answer: str, unusable: str) -> None:
+    """A failure of the AI service in the words of the screen it happened on, with
+    the technical reason on demand. Any other failure is shown as usual."""
+    known = {
+        "ai_unavailable": (no_answer, "tech_unavailable"),
+        "ai_bad_output": (unusable, "tech_bad_output"),
+        "no_answer_write": (no_answer, "tech_too_slow"),
+    }
+    if exc.code not in known:
+        st.error(error_message(exc))
+        return
+    message, technical = known[exc.code]
+    st.error(t(message))
+    with st.expander(t("tech_details")):
+        st.caption(t(technical))
+
+
 def or_none(text: str) -> str | None:
     """Empty optional text means "not set", which the API expects as null."""
     return text.strip() or None
