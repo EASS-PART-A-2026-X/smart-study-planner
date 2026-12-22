@@ -203,6 +203,46 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "delete_course": {"en": "Delete course", "he": "מחיקת הקורס"},
     "course_deleted": {"en": "Deleted the course {name}.", "he": "הקורס נמחק: {name}"},
+    # ---- Calendar export ----
+    "cal_open": {"en": "Export to calendar", "he": "ייצוא ליומן"},
+    "dlg_calendar": {"en": "Export to your calendar", "he": "ייצוא ליומן שלך"},
+    "cal_intro": {
+        "en": "What is still ahead and not done yet. What should be in the file?",
+        "he": "מה שעוד לפניך ולא הושלם. מה להכניס לקובץ?",
+    },
+    "cal_exam": {"en": "Exams", "he": "מבחנים"},
+    "cal_submission": {"en": "Submissions", "he": "מטלות הגשה"},
+    "cal_online_quiz": {"en": "Online quizzes", "he": "בחנים ממוחשבים"},
+    "cal_homework": {"en": "Homework", "he": "עבודות בית"},
+    "cal_project": {"en": "Projects", "he": "פרויקטים"},
+    "cal_once": {
+        "en": "**This is a one-time copy.** Later changes here will not reach your "
+        "calendar.",
+        "he": "**זה עותק חד-פעמי.** שינויים שייעשו כאן אחר כך לא יגיעו ליומן.",
+    },
+    "cal_none": {"en": "Nothing is ticked", "he": "לא סומן כלום"},
+    "cal_download_one": {"en": "Download 1 event", "he": "הורדת אירוע אחד"},
+    "cal_download": {"en": "Download {n} events", "he": "הורדת {n} אירועים"},
+    "cal_nothing": {
+        "en": "There is nothing upcoming to export.",
+        "he": "אין כרגע משהו עתידי לייצא.",
+    },
+    "cal_how": {
+        "en": "How to add the file to your calendar",
+        "he": "איך מוסיפים את הקובץ ליומן",
+    },
+    "cal_steps": {
+        "en": "- **Google Calendar:** on a computer, open Settings, choose "
+        "**Import & export**, select the file and choose **Import**.\n"
+        "- **Apple Calendar:** on a Mac, choose **File > Import** and select the "
+        "file.\n"
+        "- **Outlook:** in the calendar, choose **Add calendar**, then **Upload from "
+        "file**.",
+        "he": "- **יומן Google:** במחשב, פותחים את ההגדרות, בוחרים **ייבוא וייצוא**, "
+        "בוחרים את הקובץ ולוחצים על **ייבוא**.\n"
+        "- **היומן של Apple:** ב-Mac, בוחרים **File > Import** ואת הקובץ.\n"
+        "- **Outlook:** ביומן, בוחרים **הוספת לוח שנה** ואז **העלאה מקובץ**.",
+    },
     # ---- The study plan ----
     "page": {"en": "Page", "he": "עמוד"},
     "page_tasks": {"en": "Tasks and exams", "he": "מטלות ומבחנים"},

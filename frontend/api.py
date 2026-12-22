@@ -278,6 +278,10 @@ class Backend:
     def delete_task(self, task_id: int) -> None:
         self._call("DELETE", f"/tasks/{task_id}")
 
+    def calendar_file(self, types: list[str]) -> bytes:
+        """Upcoming, unfinished tasks of these types, as an .ics file."""
+        return self._call("GET", "/calendar.ics", params={"types": types}).content
+
     def study_today(self) -> StudyToday:
         return _json(self._call("GET", "/study/today"))
 

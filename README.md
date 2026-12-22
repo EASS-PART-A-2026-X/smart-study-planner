@@ -340,6 +340,8 @@ Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts unti
 
 Each course has one pastel color, the same in the list, the course cards and the weekly plan. It follows the order the courses were added, so a new course never changes the others; after eight courses the colors repeat.
 
+**Export to calendar**, above the list, downloads an `.ics` file for Google Calendar, Apple Calendar or Outlook. It holds what is still ahead and not done, chosen by type; homework starts unticked. The window says that the file is a one-time copy, since a calendar does not follow later changes, and has short steps for each calendar app.
+
 **Weekly study plan:**
 
 - **Free study time** opens a dialog for the hours free on each day of the week (in half hours), the dates with no study time (chosen from the next 8 weeks), and an optional note for the plan. Before it is saved, it is the screen's main action.
@@ -366,13 +368,14 @@ uv run ruff check .
 ```
 
 `tests/test_app.py` runs the page with Streamlit's `AppTest` (no browser) and fakes the backend with `respx`, so each state can be produced on demand: the landing screen, log in and sign up (including a wrong password and a validation error), both views and the empty state, the backend being down, an expired session, a write whose reply was lost, and the exact JSON the forms send with the user's token.
+`tests/test_calendar_window.py` covers the calendar export: what is offered and ticked, the exact request, the file that is downloaded, nothing left to export, and the failures.
 `tests/test_plan_page.py` covers the weekly study plan the same way: the one main action in each state (no free time yet, no plan yet, a plan, an outdated plan with a single update button), the day cards (with titles escaped as HTML), each task's planning line and its breakdown, the details, the exact free time JSON sent, a 422 in words, the AI service down (503) or answering badly (502) with the saved plan still shown and technical details on demand, the backend down, the 100-second timeout, Hebrew, and Hebrew durations.
 `tests/test_today.py` covers the Today card (what it says in each state of the plan), the timer (start, stop, under a minute, forgotten), study time added by hand and deleted, and marking done and back.
 `tests/test_boundary.py` checks that only `api.py` talks HTTP.
 
 #### End-to-end test in a real browser
 
-`e2e/test_e2e.py` replays the product's main promise with Playwright, against the real frontend, backend and database: after a user adds a task to a course, it appears; after they log out and back in, it is still there, so it came from the backend; after they delete it, it is gone. Each run signs up a new throwaway account (`e2e-<random>@example.com`).
+`e2e/test_e2e.py` replays the product's main promise with Playwright, against the real frontend, backend and database: after a user adds a task to a course, it appears; after they log out and back in, it is still there, so it came from the backend; after they delete it, it is gone. `e2e/test_calendar.py` downloads the calendar file in both languages and reads what is in it. Each run signs up a new throwaway account (`e2e-<random>@example.com`).
 
 Start the backend and the frontend as above, then from `frontend/`:
 
@@ -526,6 +529,7 @@ backend/
   Dockerfile
 frontend/
   streamlit_app.py the page Streamlit runs: loads data, picks a screen
+  calendar_view.py choosing what to export, and downloading the .ics file
   account.py       landing screen, log in, sign up, log out
   views.py         the task lists: by due date, and course cards with their tasks
   today_view.py    the Today card: today's plan, the timer, and study time
