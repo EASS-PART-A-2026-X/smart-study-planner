@@ -37,6 +37,8 @@ ROUTES = {
     "plan": (plan_agent, main.plan, PlanRequest),
 }
 
+USES = {"extract": "Import", "suggest-change": "Change", "plan": "Plan"}
+
 
 class Inputs(BaseModel):
     endpoint: Literal["extract", "suggest-change", "plan"]
@@ -92,39 +94,41 @@ def percent(values: list[float]) -> str:
 
 
 def summary(report: EvaluationReport, model: str, day: date) -> str:
-    """The results as Markdown: one line for the README, then every case."""
-    cases = report.cases
-    perfect = [c for c in cases if all(v == 1 for v in scores(c).values())]
-    by_check = defaultdict(list)
-    for case in cases:
-        for name, value in scores(case).items():
-            by_check[name].append(value)
+    """The results as Markdown: all cases, each use of the model, then every case."""
     checks = [type(e).__name__ for e in EVALUATORS]
     titles = [re.sub(r"(?<!^)(?=[A-Z])", " ", c).capitalize() for c in checks]
 
-    def per_case(metric: str) -> float:
-        return sum(c.metrics.get(metric, 0) for c in cases) / len(cases)
+    def line(name: str, cases: list) -> list[str]:
+        perfect = [c for c in cases if all(v == 1 for v in scores(c).values())]
+        by_check = defaultdict(list)
+        for case in cases:
+            for check, value in scores(case).items():
+                by_check[check].append(value)
+        used = [
+            sum(c.metrics.get(metric, 0) for c in cases) / len(cases)
+            for metric in ("requests", "tokens")
+        ]
+        # Without a model the counts would mean nothing.
+        cost = "–" if model == "test" else f"{used[0]:.1f} / {used[1]:.0f}"
+        marks = [percent(by_check[c]) for c in checks]
+        return [name, f"{len(perfect)} of {len(cases)}", *marks, cost]
 
-    head = ["Date", "`AI_MODEL`", "Fully right", *titles, "Requests / tokens per case"]
-    line = [
-        day.isoformat(),
-        "none (baseline)" if model == "test" else f"`{model}`",
-        f"{len(perfect)} of {len(cases)}",
-        *(percent(by_check[c]) for c in checks),
-        f"{per_case('requests'):.1f} / {per_case('tokens'):.0f}",
-    ]
-    if model == "test":
-        line[-1] = "–"  # no model, so its counts would mean nothing
-    rows = [head, ["---"] * len(head), line]
+    head = ["Use", "Fully right", *titles, "Requests / tokens per case"]
+    rows = [head, ["---"] * len(head), line("All", report.cases)]
+    for endpoint, use in USES.items():
+        if cases := [c for c in report.cases if c.inputs.endpoint == endpoint]:
+            rows.append(line(use, cases))
     rows += [[], ["Case", "Kind", *titles], ["---"] * (len(titles) + 2)]
-    for case in cases:
+    for case in report.cases:
         kind = case.metadata["slice"]
         if case.metadata.get("held_out"):
             kind += ", held out"
         got = scores(case)
         marks = [percent([got[c]]) if c in got else "" for c in checks]
         rows.append([case.name, kind, *marks])
-    return "\n".join(f"| {' | '.join(row)} |" if row else "" for row in rows) + "\n"
+    asked = "no model, the offline baseline" if model == "test" else f"`{model}`"
+    table = "\n".join(f"| {' | '.join(row)} |" if row else "" for row in rows)
+    return f"{day.isoformat()}, answered by: {asked}\n\n{table}\n"
 
 
 def parse() -> argparse.Namespace:

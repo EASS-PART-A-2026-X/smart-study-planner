@@ -532,17 +532,30 @@ uv run python -m evals.run_evals --all                          # offline baseli
 uv run --env-file ../.env python -m evals.run_evals --all --save  # the model in .env
 ```
 
-**Results.** *Fully right* counts the cases where every check is 100%.
+Three things answer these cases, and only the last one measures AI:
 
-| Date | `AI_MODEL` | Fully right | Answered | Found | Nothing invented | Dates right | Details right | Says what is missing | Note followed | Requests / tokens per case |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-23 | none (baseline) | 3 of 15 | 100% | 82% | 53% | 33% | 38% | 67% | 50% | – |
+| Who answers | What the result means | State |
+|---|---|---|
+| Offline baseline: a few word searches (`evals/baseline.py`) | the score a real model has to beat | measured, below |
+| Scripted answers, known in advance (`tests/test_evals.py`) | the cases can be solved within the service's rules, and each check notices its own kind of mistake. It gets 15 of 15 by design, which says nothing about a model | runs in CI |
+| A real model | how good the AI features are | **not measured yet**: it needs a provider's key |
 
-- **No real model has been measured yet.** The baseline is a few word searches (`evals/baseline.py`): the score a real model has to beat, not a measure of one.
-- Three cases are held out: leave out `--all` while changing a prompt, and add it to check the final version. `--repeat 3` asks everything three times, since a model does not always give the same answer.
-- `--save` writes every case's scores to `evals/results/`.
-- `tests/test_evals.py` runs in CI: a scripted perfect model gets 15 of 15, and each kind of mistake lowers only its own check.
-- Not measured: PDF files, texts long enough to be shortened, and how the results look to a user. Fifteen cases compare models on this task only.
+**Baseline, 2026-12-23** (no model; every case in `evals/results/`). *Fully right* counts the cases where every check is 100%.
+
+| Use | Fully right | Answered | Found | Nothing invented | Dates right | Details right | Says what is missing | Note followed | Requests / tokens per case |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| All | 3 of 15 | 100% | 82% | 53% | 33% | 38% | 67% | 50% | – |
+| Import | 1 of 9 | 100% | 100% | 65% | 33% | 38% | – | – | – |
+| Change | 1 of 4 | 100% | 33% | 25% | – | – | 67% | – | – |
+| Plan | 1 of 2 | 100% | – | – | – | – | – | 50% | – |
+
+*Answered* is a control-flow check: an answer came back and passed the service's rules. The others measure whether it is right. What they leave out, for each use:
+
+- **Import:** PDF files, and texts long enough to be shortened, are not in the cases.
+- **Change:** four short sentences only; none of them frees a blocked date.
+- **Plan:** two notes. The rules on hours and due dates are enforced by code whoever answers, so only following the note is scored. The baseline ignores the note and is right in one case by chance.
+
+Fifteen cases can compare models on this task; they are not a general ranking. Three of them are held out: leave out `--all` while changing a prompt, and add it to check the final version. `--repeat 3` asks everything three times, since a model does not always give the same answer.
 
 ## Project layout
 

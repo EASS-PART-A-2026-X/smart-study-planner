@@ -1,6 +1,7 @@
 """The evaluation itself: its cases are reachable, and its checks notice mistakes.
 
-These tests use no model. They say nothing about how good a model is.
+No model is asked. The answers in PERFECT are known in advance, so 15 of 15 here
+proves only that the cases and the checks work: it is not a result of a model.
 """
 
 from copy import deepcopy
@@ -259,10 +260,21 @@ def test_what_could_not_be_used_must_be_said():
     assert check.evaluate(case) == 0
 
 
-def test_the_summary_names_the_date_the_model_and_every_case(perfect):
+def test_the_summary_names_the_date_the_model_and_every_use(perfect):
     text = summary(perfect, "groq:some-model", date(2026, 12, 23))
-    line = text.splitlines()[2]
-    assert line.startswith("| 2026-12-23 | `groq:some-model` | 15 of 15 | 100% |")
-    assert line.endswith(" |") and "1.0 /" in line
+    lines = text.splitlines()
+    assert lines[0] == "2026-12-23, answered by: `groq:some-model`"
+    assert lines[4].startswith("| All | 15 of 15 | 100% |") and "1.0 /" in lines[4]
+    uses = [line.split(" | ")[:2] for line in lines[5:8]]
+    assert uses == [
+        ["| Import", "9 of 9"],
+        ["| Change", "4 of 4"],
+        ["| Plan", "2 of 2"],
+    ]
     assert all(case.name in text for case in perfect.cases)
     assert "import_chatty_relative_dates | ordinary, held out" in text
+
+
+def test_the_baseline_is_never_presented_as_a_model():
+    text = summary(run("test"), "test", date(2026, 12, 23))
+    assert "answered by: no model, the offline baseline" in text.splitlines()[0]
