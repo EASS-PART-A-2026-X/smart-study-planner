@@ -10,6 +10,7 @@ import api
 import dialogs
 import import_view
 import plan_view
+import remember
 import today_view
 import views
 from labels import color_css, course_colors
@@ -22,6 +23,9 @@ st.set_page_config(
     page_icon=":material/auto_stories:",
     layout="wide",
 )
+
+account.restore()  # first: it decides the screen and the language
+remember.deliver()
 
 # The theme (colours, font, round buttons) is in .streamlit/config.toml.
 # This adds only what the theme cannot: the wide-spaced title and thin lines.
@@ -51,6 +55,8 @@ st.html(
       /* The top bars keep one layout in both languages: the user on the far left,
          the language switch on the far right. */
       .st-key-top-bar, .st-key-landing-bar { direction: ltr; }
+      /* Only a script: it takes no room (see remember.py). */
+      [data-testid="stLayoutWrapper"]:has(> .st-key-session-ticket) { position: absolute; }
     </style>
     """
 )

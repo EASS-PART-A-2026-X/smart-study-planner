@@ -3,6 +3,7 @@
 import streamlit as st
 
 import api
+import remember
 from texts import LANGUAGES, error_message, is_rtl, language, t
 
 
@@ -15,12 +16,35 @@ def backend() -> api.Backend:
     return api.Backend(st.session_state["token"])
 
 
-def end_session(message_key: str) -> None:
-    """Forget this tab's user and go back to the landing screen, in the same language."""
+def restore() -> None:
+    """After a refresh or in a new tab: continue the login kept in the cookie."""
+    if is_logged_in() or st.session_state.get("cookie-checked"):
+        return
+    if token := remember.saved_token():
+        try:
+            user = api.Backend(token).me()
+        except api.NotLoggedIn:
+            end_session("session_ended", token)
+        except api.BackendError as exc:
+            # The login may well be valid: keep it, and try again on the next run.
+            st.session_state["notice"] = error_message(exc)
+            return
+        set_language(user["language"])
+        st.session_state["token"] = token
+        st.session_state["email"] = user["email"]
+    st.session_state["cookie-checked"] = True
+
+
+def end_session(message_key: str, token: str | None = None) -> None:
+    """Forget the user and go back to the landing screen, in the same language."""
     kept = language()
+    token = token or st.session_state["token"]
     for key in list(st.session_state):
         del st.session_state[key]
     st.session_state["lang"] = kept
+    # This page still sees the cookie it was loaded with, so it must not look again.
+    st.session_state["cookie-checked"] = True
+    remember.forget(token)
     st.session_state["notice"] = t(message_key)
     st.rerun()
 
@@ -101,6 +125,7 @@ def _form(signing_up: bool) -> None:
                 st.session_state.pop("auth-mode")
                 st.session_state["token"] = token
                 st.session_state["email"] = email.strip().lower()
+                remember.save(token)
                 st.rerun()
     if st.button(
         t("back"),

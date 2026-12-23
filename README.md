@@ -37,7 +37,7 @@ uv run fastapi dev --port 8001
 
 ```bash
 cd frontend
-uv run streamlit run streamlit_app.py
+uv run streamlit run main.py
 ```
 
 Open http://localhost:8501 for the app, or http://localhost:8000/docs for the API documentation.
@@ -331,10 +331,10 @@ curl -X DELETE http://localhost:8000/tasks/1 -H "Authorization: Bearer $TOKEN"
 From `frontend/`, with the backend running:
 
 ```bash
-uv run streamlit run streamlit_app.py
+uv run streamlit run main.py
 ```
 
-Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts until you log out or reload the page). The switch at the top chooses between two screens, **Tasks and exams** (shown first) and **Weekly study plan**. Each screen has one main action; quieter actions and details open on demand.
+Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts until you log out, for up to 14 days). The switch at the top chooses between two screens, **Tasks and exams** (shown first) and **Weekly study plan**. Each screen has one main action; quieter actions and details open on demand.
 
 **Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
 
@@ -411,7 +411,14 @@ Checked by hand in a browser against the running stack:
 | A second account | Sees none of the first account's courses or tasks; the API answers `404` for them |
 | Stop the AI service, then **Update study plan** | `Couldn't create a new plan right now. Your previous plan is kept. Try again in a few minutes.` The saved plan stays on screen; **Technical details** says the AI service did not answer (503) |
 
-Reloading the page logs the user out, because the login token lives in the browser tab's Streamlit session. Error messages therefore say "try again", not "reload".
+**Staying logged in.** A refresh or a new tab continues the login, for up to 14 days. Streamlit forgets everything when a page is loaded again, so the login token is also kept in a cookie:
+
+- The cookie is `HttpOnly` (JavaScript cannot read it), `SameSite=Strict`, and `Secure` over HTTPS.
+- The token is never in the page or in a URL. After logging in, the page gets a random ticket, good for one use within a minute, and the browser trades it for the cookie at `POST /session`, which accepts only this site's own pages.
+- Every page load checks the token with the backend. **Log out** revokes it there and removes the cookie, so a copied cookie is worth nothing afterwards.
+- On a shared computer, log out: closing the browser does not. Tickets are kept in memory, so this works with one frontend process, as in Docker Compose.
+
+The page starts through `main.py`, which adds that route; `streamlit run streamlit_app.py` still works, but a refresh then logs the user out.
 
 `127.0.0.1` rather than `localhost`: on Windows, `localhost` tries IPv6 first and adds about 2 seconds to every request.
 
@@ -539,7 +546,9 @@ backend/
   scripts/demo_data.py  creates a demo account with sample data
   Dockerfile
 frontend/
-  streamlit_app.py the page Streamlit runs: loads data, picks a screen
+  main.py          what `streamlit run` starts: the page and the login cookie's route
+  streamlit_app.py the page itself: loads data, picks a screen
+  remember.py      staying logged in after a refresh: one-time tickets and the cookie
   calendar_view.py choosing what to export, and downloading the .ics file
   account.py       landing screen, log in, sign up, log out
   views.py         the task lists: by due date, and course cards with their tasks
