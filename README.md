@@ -97,7 +97,16 @@ Docker Compose creates it by itself. Without Docker, with the backend running, f
 uv run python scripts/demo_data.py
 ```
 
-creates `demo@example.com` (password in `scripts/demo_data.py`) with sample courses and tasks. Running it again changes nothing.
+creates `demo@example.com` (password in `scripts/demo_data.py`) with a full week to show: four courses, tasks of every type, free time, a weekly plan and an hour studied today. Everything in it is made up. Without the AI service the account is still created, only without a plan.
+
+Running it again changes nothing. The dates count from the day it ran, so before a demo, start the account over:
+
+```bash
+uv run python scripts/demo_data.py --start-over                                                  # without Docker, from backend/
+docker compose run --rm demo-data python scripts/demo_data.py http://backend:8000 --start-over   # with Docker Compose
+```
+
+This deletes the demo account's own courses and tasks and creates them again. Other accounts are not touched.
 
 ## Courses
 
