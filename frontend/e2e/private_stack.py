@@ -91,7 +91,7 @@ def private_stack(folder: Path, answers: Answers) -> Iterator[tuple[str, str]]:
     if not (ROOT / "backend/.venv").exists():  # as in CI
         backend.remove("--no-sync")
     backend += ["fastapi", "run", "app/main.py", "--host", "127.0.0.1"]
-    frontend = [sys.executable, "-m", "streamlit", "run", "streamlit_app.py"]
+    frontend = [sys.executable, "-m", "streamlit", "run", "main.py"]
     frontend += ["--server.headless=true", "--server.address=127.0.0.1"]
     commands = [
         ([*backend, f"--port={api_port}"], "backend", backend_env, f"{api}/health"),
