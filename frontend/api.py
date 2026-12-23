@@ -1,6 +1,7 @@
 """Every HTTP call to the backend lives here. The UI never sees httpx."""
 
 import os
+from datetime import date
 from typing import Any, TypedDict
 
 import httpx
@@ -58,6 +59,13 @@ class StudyToday(TypedDict):
     running: StudySession | None
     minutes: int
     tasks: list[dict]  # task_id, title, course, minutes
+
+
+class ImportPreview(TypedDict):
+    """Suggestions from a text; nothing is saved yet (ImportPreview)."""
+
+    suggestions: list[dict]  # quote, title, type, course_id, date, exists_in, ...
+    partly_read: bool
 
 
 class CourseTasks(TypedDict):
@@ -147,6 +155,9 @@ def _failure(response: httpx.Response) -> tuple[str, str, dict]:
                 "ai_bad_output",
                 {},
             )
+        # An import that may repeat saved tasks: "repeated" lists their places.
+        case 409 if isinstance(detail := _detail(response), dict):
+            return detail["message"], "repeated", {"repeated": detail["repeated"]}
         case 401 | 409:  # not logged in, or a conflict; the backend says which
             detail = response.json()["detail"]
             return detail, "backend_says", {"detail": detail}
@@ -298,6 +309,30 @@ class Backend:
 
     def delete_session(self, session_id: int) -> None:
         self._call("DELETE", f"/study/sessions/{session_id}")
+
+    def import_text(self, text: str, written_on: date) -> ImportPreview:
+        """Suggest tasks from a text. Slow like a plan: the AI service reads it."""
+        body = {"text": text, "written_on": written_on.isoformat()}
+        return _json(
+            self._call("POST", "/import/text", json=body, timeout=PLAN_TIMEOUT)
+        )
+
+    def import_pdf(self, content: bytes, written_on: date) -> ImportPreview:
+        return _json(
+            self._call(
+                "POST",
+                "/import/pdf",
+                files={"file": ("import.pdf", content, "application/pdf")},
+                data={"written_on": written_on.isoformat()},
+                timeout=PLAN_TIMEOUT,
+            )
+        )
+
+    def confirm_import(self, create: list[dict], move: list[dict]) -> list[Task]:
+        """Save the approved items: all of them, or none. An item that looks like a
+        saved task is refused (code "repeated") unless it has `duplicate_ok`."""
+        body = {"create": create, "move": move}
+        return _json(self._call("POST", "/import/confirm", json=body))
 
     def get_constraints(self) -> Constraints:
         return _json(self._call("GET", "/constraints"))

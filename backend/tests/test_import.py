@@ -72,6 +72,7 @@ def test_a_preview_suggests_and_saves_nothing(client, fake_ai):  # noqa: F811
         "location": None,
         "task": None,
         "review": ["assumed_year"],
+        "exists_in": [],
     }
     assert len(client.get("/tasks").json()) == 2
     [sent] = calls
@@ -131,6 +132,18 @@ def test_what_needs_attention_is_marked(client, fake_ai, changes, review):  # no
     fake_ai(finds(ITEM | {"course_id": course, "flags": []} | changes))
 
     assert only(preview(client))["review"] == review
+
+
+def test_an_item_without_a_course_says_where_it_already_exists(client, fake_ai):  # noqa: F811
+    course = add_course(client)
+    add_task(client, course, status="done")  # "Sheet 3", homework, 5.11
+    add_course(client, "Physics")
+    fake_ai(finds(ITEM | {"title": "sheet 3", "flags": []}))
+
+    found = only(preview(client))
+
+    assert found["review"] == ["no_course"]
+    assert found["exists_in"] == [course]  # not in Physics
 
 
 @pytest.mark.parametrize(
@@ -333,3 +346,61 @@ def test_one_bad_item_saves_nothing(client, make_client):
         assert client.post("/import/confirm", json=body).status_code == status
         assert client.get("/tasks").json() == before
     assert other.get("/tasks").json() == [theirs]
+
+
+def confirm(client, *items):
+    return client.post("/import/confirm", json={"create": list(items)})
+
+
+@pytest.mark.parametrize(
+    ("changes", "refused"),
+    [
+        ({"title": " exercise  4 ", "due_at": "2026-12-30T10:00:00"}, True),
+        ({"title": "Sheet four"}, True),  # the same type on the same day
+        ({"title": "Sheet four", "due_at": "2026-11-09T23:59:00"}, False),
+        ({"title": "Sheet four", "type": "project"}, False),
+    ],
+)
+def test_a_likely_duplicate_is_saved_only_on_purpose(client, changes, refused):
+    course = add_course(client)
+    assert confirm(client, new(course)).status_code == 201
+    before = client.get("/tasks").json()
+    items = [new(course, title="Other", type="submission"), new(course, **changes)]
+
+    response = confirm(client, *items)
+
+    if not refused:
+        assert response.status_code == 201
+        return
+    assert response.status_code == 409
+    assert response.json()["detail"]["repeated"] == [1]
+    assert client.get("/tasks").json() == before  # the first item is not saved either
+
+    items[1]["duplicate_ok"] = True
+    assert confirm(client, *items).status_code == 201
+    assert len(client.get("/tasks").json()) == 3
+
+
+def test_the_same_title_in_another_course_or_account_is_no_duplicate(
+    client, make_client
+):
+    course = add_course(client)
+    other = make_client("other@example.com")
+    assert confirm(other, new(add_course(other))).status_code == 201
+    assert confirm(client, new(course)).status_code == 201
+    assert confirm(client, new(add_course(client, "Physics"))).status_code == 201
+
+
+def test_a_completed_task_is_not_added_again(client):
+    course = add_course(client)
+    add_task(client, course, status="done")  # "Sheet 3"
+    assert confirm(client, new(course, title="Sheet 3")).status_code == 409
+
+
+def test_one_list_does_not_hold_the_same_item_twice(client):
+    course = add_course(client)
+    twice = confirm(client, new(course), new(course, title="EXERCISE 4"))
+    assert twice.status_code == 409
+    assert twice.json()["detail"]["repeated"] == [1]
+    # Two sheets due on the same day are two tasks.
+    assert confirm(client, new(course), new(course, title="Sheet 5")).status_code == 201

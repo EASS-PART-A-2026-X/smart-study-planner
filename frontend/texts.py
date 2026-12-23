@@ -37,6 +37,109 @@ TEXTS: dict[str, dict[str, str]] = {
     "view": {"en": "View", "he": "תצוגה"},
     "view_course": {"en": "By course", "he": "לפי קורס"},
     "view_urgency": {"en": "By due date", "he": "לפי מועד"},
+    # ---- The import window ----
+    "import": {"en": "Import from text", "he": "ייבוא מטקסט"},
+    "dlg_import": {"en": "Import tasks and exams", "he": "ייבוא מטלות ומבחנים"},
+    "import_source": {"en": "Source", "he": "מקור"},
+    "import_paste": {"en": "Paste text", "he": "הדבקת טקסט"},
+    "import_pdf": {"en": "PDF file", "he": "קובץ PDF"},
+    "import_text": {"en": "Text", "he": "טקסט"},
+    "import_file": {"en": "PDF file", "he": "קובץ PDF"},
+    "import_placeholder": {
+        "en": "An announcement, a syllabus or a lecture transcript",
+        "he": "הודעה מהמרצה, סילבוס או תמלול של הרצאה",
+    },
+    "written_on": {
+        "en": "When was it written, or the lecture given?",
+        "he": "מתי הטקסט נכתב, או מתי הייתה ההרצאה?",
+    },
+    "written_on_help": {
+        "en": 'Words such as "next Sunday" are counted from this day.',
+        "he": 'ביטויים כמו "ביום ראשון הבא" מחושבים מהיום הזה.',
+    },
+    "import_find": {"en": "Find tasks and exams", "he": "חיפוש מטלות ומבחנים"},
+    "import_reading": {
+        "en": "Reading the text. This can take up to a minute...",
+        "he": "קוראים את הטקסט. זה יכול לקחת עד דקה...",
+    },
+    "import_need_text": {"en": "Paste a text first.", "he": "קודם מדביקים טקסט."},
+    "import_need_day": {
+        "en": "Choose the day the text was written.",
+        "he": "צריך לבחור מתי הטקסט נכתב.",
+    },
+    "import_failed": {
+        "en": "Couldn't read the text right now. Nothing was saved. "
+        "Try again in a few minutes.",
+        "he": "לא הצלחנו לקרוא את הטקסט כרגע. שום דבר לא נשמר. "
+        "אפשר לנסות שוב בעוד כמה דקות.",
+    },
+    "import_failed_bad": {
+        "en": "Couldn't find reliable details in this text. Nothing was saved. "
+        "Try a shorter part of it, or add the tasks by hand.",
+        "he": "לא הצלחנו למצוא בטקסט הזה פרטים אמינים. שום דבר לא נשמר. "
+        "אפשר לנסות חלק קצר יותר, או להוסיף ידנית.",
+    },
+    "import_nothing": {
+        "en": "No tasks, exams or due dates were found in this text.",
+        "he": "לא נמצאו בטקסט הזה מטלות, מבחנים או מועדים.",
+    },
+    "import_partly": {
+        "en": "The text is long, so only the parts about tasks and dates were read. "
+        "It is worth checking that nothing is missing.",
+        "he": "הטקסט ארוך, ולכן נקראו רק החלקים על מטלות ומועדים. "
+        "כדאי לבדוק ששום דבר לא חסר.",
+    },
+    "import_found_one": {
+        "en": "Found 1 item. You can edit it before saving.",
+        "he": "נמצא פריט אחד. אפשר לתקן אותו לפני השמירה.",
+    },
+    "import_found_many": {
+        "en": "Found {n} items. You can edit them before saving.",
+        "he": "נמצאו {n} פריטים. אפשר לתקן אותם לפני השמירה.",
+    },
+    "import_edit": {"en": "Edit details", "he": "עריכת הפרטים"},
+    "import_save_none": {"en": "Nothing is ticked", "he": "לא סומן שום פריט"},
+    "import_save_one": {"en": "Save 1 item", "he": "שמירת פריט אחד"},
+    "import_save_many": {"en": "Save {n} items", "he": "שמירת {n} פריטים"},
+    "import_saved_one": {"en": "Saved 1 item.", "he": "נשמר פריט אחד."},
+    "import_saved_many": {"en": "Saved {n} items.", "he": "נשמרו {n} פריטים."},
+    "import_again": {"en": "Another text", "he": "טקסט אחר"},
+    "import_incomplete": {
+        "en": "Fill in what is missing, or untick: {titles}",
+        "he": "צריך להשלים את מה שחסר, או לבטל את הסימון: {titles}",
+    },
+    "import_repeated": {
+        "en": "Nothing was saved yet. These may already be in your list, so they are "
+        "now unticked: {titles}. To add them anyway, tick them and save.",
+        "he": "עוד לא נשמר כלום. אולי הפריטים האלה כבר ברשימה שלך, ולכן הסימון שלהם "
+        "בוטל: {titles}. כדי להוסיף אותם בכל זאת, צריך לסמן אותם ולשמור.",
+    },
+    "untitled": {"en": "an item with no title", "he": "פריט בלי כותרת"},
+    "date": {"en": "Date", "he": "תאריך"},
+    "moved_to": {
+        "en": "new date: {new} (was {old})",
+        "he": "מועד חדש: {new} (היה {old})",
+    },
+    "check_no_title": {"en": "no title", "he": "חסרה כותרת"},
+    "check_no_course": {"en": "no course", "he": "חסר קורס"},
+    "check_no_date": {"en": "no date", "he": "חסר תאריך"},
+    "check_no_time": {"en": "no time", "he": "חסרה שעה"},
+    "check_usual_time": {
+        "en": "no time in the text, so the end of the day",
+        "he": "לא כתובה שעה, אז נקבע סוף היום",
+    },
+    "check_relative_date": {
+        "en": "calculated date, worth checking",
+        "he": "תאריך מחושב, כדאי לבדוק",
+    },
+    "check_check_date": {"en": "check the date", "he": "כדאי לבדוק את התאריך"},
+    "check_check_time": {"en": "check the time", "he": "כדאי לבדוק את השעה"},
+    "check_in_the_past": {"en": "already past", "he": "המועד כבר עבר"},
+    "check_may_exist": {
+        "en": "may already be in your list",
+        "he": "אולי כבר ברשימה שלך",
+    },
+    "check_unchanged": {"en": "nothing new", "he": "אין שינוי"},
     "finished_count": {"en": "Completed or past ({n})", "he": "הושלמו או עברו ({n})"},
     "nothing_open": {"en": "Nothing open right now.", "he": "אין כרגע מטלות פתוחות."},
     "add_task": {"en": "Add a task or exam", "he": "הוספת מטלה או מבחן"},
@@ -365,6 +468,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "The AI service did not answer (503).",
         "he": "שירות ה-AI לא ענה (503).",
     },
+    "tech_too_slow": {
+        "en": "The server did not answer in time.",
+        "he": "השרת לא ענה בזמן.",
+    },
     "tech_bad_output": {
         "en": "The AI service's answer failed the backend's checks (502).",
         "he": "התשובה של שירות ה-AI לא עברה את הבדיקות של השרת (502).",
@@ -447,11 +554,19 @@ FIELDS_HE = {
     "title": "כותרת",
     "course_id": "קורס",
     "due_at": "תאריך",
+    "file": "קובץ",
+    "text": "טקסט",
 }
 PROBLEMS_HE = {
     "String should have at least 8 characters": "צריך לפחות 8 תווים",
     "String should have at least 1 character": "השדה ריק",
     "value is not a valid email address": "כתובת אימייל לא תקינה",
+    "the file is larger than 5 MB": "הקובץ גדול מ-5 MB",
+    "this is not a PDF file": "זה לא קובץ PDF",
+    "the file has more than": "יש בקובץ יותר מדי עמודים (עד 60)",
+    "the file is locked with a password": "הקובץ נעול בסיסמה",
+    "the file is damaged": "הקובץ פגום ואי אפשר לקרוא אותו",
+    "there is no text in it": "אין בקובץ טקסט. אולי זה צילום סרוק",
 }
 
 # Backend messages that come back as plain text, by their first words.

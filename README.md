@@ -187,6 +187,8 @@ text or PDF -> backend --POST /extract--> ai-service (the model points at quotes
 - `written_on` is the day the text was written, or the lecture took place. Dates such as "next Sunday" are counted from it, by code.
 - Each suggestion has the exact `quote` it comes from. What the text does not say (date, time, course) stays empty.
 - `review` lists what to check: `no_course`, `no_date`, `no_time`, `in_the_past`, `may_exist` (a similar task is already there), `unchanged`, and the AI service's `relative_date`, `assumed_year`, `check_date`, `check_time`.
+- `exists_in` lists the courses where a similar task (the same title, or the same type on the same day) is already saved, so a duplicate is noticed once the user picks the course.
+- `POST /import/confirm` checks for duplicates again and refuses the whole list with `409` and their places, unless such an item has `duplicate_ok: true`. This also makes it safe to save again after a lost answer.
 - When the text moves the date of an existing task, the suggestion has that `task`, and confirming changes only its date.
 - A model that failed is an error (`502` or `503`), never an empty list, which would look like "no tasks in this text".
 - A PDF can have up to 5 MB and 60 pages. Its text is read in memory with PDFium, which keeps Hebrew and numbers in reading order; the file is never stored. A scanned PDF has no text and is refused with that reason.
@@ -338,6 +340,8 @@ Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts unti
 
 **Today**, the card on top of the tasks, shows what the weekly plan holds for today and how much was studied. **Start timer** measures study time; the clock ticks in the browser with CSS, so the page does not run again every second. The timer is optional: **Add study time** enters it by hand, and marking a task as done needs neither. A wrong entry can be deleted in the same dialog, and a timer left on for over 12 hours asks how long was really studied.
 
+**Import from text** opens a window for an announcement, a syllabus, a lecture transcript or a PDF, and the day it was written. Each item found is shown with the sentence it comes from and small tags for what is missing or worth checking; a missing course, date or exam time is asked for right there, and the rest is under **Edit details**. A deadline with no time gets the end of that day and says so; an exam's time is never assumed. Items that are past, unchanged or probably already in the list start unticked, also when that shows only after the course is chosen; ticking such an item adds it anyway. Only ticked items are saved, all or none. If the AI service fails, nothing is saved and the text stays. With the default `AI_MODEL=test` it always fails, since there is no model to read the text.
+
 Each course has one pastel color, the same in the list, the course cards and the weekly plan. It follows the order the courses were added, so a new course never changes the others; after eight courses the colors repeat.
 
 **Weekly study plan:**
@@ -368,6 +372,7 @@ uv run ruff check .
 `tests/test_app.py` runs the page with Streamlit's `AppTest` (no browser) and fakes the backend with `respx`, so each state can be produced on demand: the landing screen, log in and sign up (including a wrong password and a validation error), both views and the empty state, the backend being down, an expired session, a write whose reply was lost, and the exact JSON the forms send with the user's token.
 `tests/test_plan_page.py` covers the weekly study plan the same way: the one main action in each state (no free time yet, no plan yet, a plan, an outdated plan with a single update button), the day cards (with titles escaped as HTML), each task's planning line and its breakdown, the details, the exact free time JSON sent, a 422 in words, the AI service down (503) or answering badly (502) with the saved plan still shown and technical details on demand, the backend down, the 100-second timeout, Hebrew, and Hebrew durations.
 `tests/test_today.py` covers the Today card (what it says in each state of the plan), the timer (start, stop, under a minute, forgotten), study time added by hand and deleted, and marking done and back.
+`tests/test_import_window.py` covers the import window: what is sent, the tags, editing, a moved date, missing details, likely duplicates, a PDF, and the failures.
 `tests/test_boundary.py` checks that only `api.py` talks HTTP.
 
 #### End-to-end test in a real browser
@@ -380,9 +385,11 @@ Start the backend and the frontend as above, then from `frontend/`:
 uv run pytest e2e --base-url http://127.0.0.1:8501 --browser-channel chrome
 ```
 
+`e2e/test_import.py` replays the import in both languages: reading a text or a PDF, filling in what is missing, saving only after confirming, noticing duplicates, a failed reading, and a phone's width. A small server in the test answers in place of the AI service, because the test model finds nothing in a text. The test starts its own frontend and backend with an empty temporary database, so it also runs alone, with nothing started: `uv run pytest e2e/test_import.py --browser-channel chrome`.
+
 `--browser-channel chrome` uses an installed Google Chrome. Without Chrome, download Playwright's own browser once with `uv run playwright install chromium` and drop the flag. Plain `uv run pytest` does not run this test, because it needs the running stack; CI runs it against the Docker Compose stack.
 
-What these tests do not cover: every screen in a real browser (the e2e test follows one flow), and whether the real backend still answers in the shapes the AppTest fakes use. The backend's tests cover the backend's side of that contract.
+What these tests do not cover: every screen in a real browser, how well a real model reads a text, and whether the real backend still answers in the shapes the AppTest fakes use. The backend's tests cover the backend's side of that contract.
 
 #### Manual checks
 
@@ -529,6 +536,7 @@ frontend/
   account.py       landing screen, log in, sign up, log out
   views.py         the task lists: by due date, and course cards with their tasks
   today_view.py    the Today card: today's plan, the timer, and study time
+  import_view.py   the import window: a text or PDF, then the items found, to edit and save
   plan_view.py     Weekly study plan: the free time dialog, creating a plan, day cards, each task's planning line
   dialogs.py       pop-up forms: add/edit task, add/rename/delete course
   labels.py        names, course colors and due-date wording
