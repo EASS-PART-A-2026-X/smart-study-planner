@@ -746,5 +746,17 @@ To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` p
 
 ## AI-use note
 
-Development was assisted by Claude (Claude Code). It drafted the project setup, models, routes, tests, Dockerfiles, the Streamlit frontend, the AI service, Docker Compose, CI and this README from my specifications.
-I reviewed each change, ran the test suite (`uv run pytest`) and checked the API manually against a running server, including invalid input, missing records and persistence across restarts.
+> **Draft, waiting for the student.** The course asks for the tools used, the help received and the checks performed. The student has not confirmed this note yet. Nothing below states what they reviewed or tested themselves.
+
+**Tools:** Claude (Claude Code); its commits are marked `Co-Authored-By: Claude`.
+
+**Help received:** it drafted code, tests, Dockerfiles, Docker Compose, CI, the evaluation cases and the documentation, from the student's requirements and decisions.
+
+**Checks the assistant ran:** the automated tests, the browser tests, the stack check and the clean-clone run described in this README. They show that the product behaves as described, not that the student reviewed it.
+
+**For the student to complete, in their own words, and only what is true:**
+
+- [ ] Which parts I reviewed, and how
+- [ ] What I ran and tested myself
+- [ ] What I changed or rejected in the assistant's work
+- [ ] Any other tool I used

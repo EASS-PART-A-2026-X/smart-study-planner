@@ -20,7 +20,7 @@ Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-202
 | Short runbook: setup, failure drills, restart, reset, roll back, restore | [Runbook](../README.md#runbook) | done |
 | Separate instructions for a real model | [Run with a real model](../README.md#run-with-a-real-model-optional) | written; **not tried with a real key** |
 | `.env.example` lists every setting; no secrets in Git | `.env.example`; `.env` is ignored | done |
-| AI-use note | [AI-use note](../README.md#ai-use-note) | written; the author confirms it before the release |
+| AI-use note | [AI-use note](../README.md#ai-use-note) | **a draft**: the student has not confirmed or completed it |
 | Three merged pull requests in projects with more than 10,000 stars | [Open-source contributions](../README.md#open-source-contributions) | **2 of 3** |
 | Recorded demo, about five minutes, narrated in English by the student | the [script](demo-script.md) is ready | **not recorded** |
 | `v1.0.0` on a commit with green CI, started from a clean clone of the tag | | **not tagged** |
