@@ -87,9 +87,13 @@ jobs:
         with:
           version: "0.13.5"
       - name: Known vulnerabilities in locked dependencies (OSV)
+        # GHSA-rr9w-vmjp-9cg9: a crash in Pillow's ImageMath, which neither Streamlit
+        # (it brings Pillow) nor this project uses. It is reported again once a fixed
+        # version exists: then update Pillow and remove this line.
         run: |
           status=0
           for service in backend frontend ai-service; do
-            (cd "$service" && uv audit --locked --preview-features audit-command) || status=1
+            (cd "$service" && uv audit --locked --preview-features audit-command \
+              --ignore-until-fixed GHSA-rr9w-vmjp-9cg9) || status=1
           done
           exit "$status"
