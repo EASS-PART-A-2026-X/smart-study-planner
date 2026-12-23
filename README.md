@@ -347,7 +347,7 @@ browser -> frontend -> backend  --POST /plan-->  ai-service
 | AI service refused the connection, timed out, or answered `503`/`504` | `503 {"detail": "AI service unavailable"}` | yes: 3 attempts in all, 0.5 s and 1 s apart | unchanged |
 | AI service answered `500` | `503 {"detail": "AI service unavailable"}` | no | unchanged |
 | AI service answered `4xx`, a broken body, or a plan that fails a check above | `502 {"detail": "AI service returned invalid output"}` | no: the same request gets the same answer | unchanged |
-| The model failed inside the AI service | `200` with the baseline plan, `source: "baseline"` and a `fallback_reason` | inside the AI service | replaced |
+| The model failed inside the AI service, or none is set up | `200` with the baseline plan, `source: "baseline"` and a `fallback_reason` | inside the AI service | replaced |
 
 Retries happen in one layer only, the backend's AI client. Repeating `POST /plan` to the AI service is safe, since it stores nothing and the backend saves only the answer it accepts; each attempt may still cost model work. The call has a timeout per phase (connect 2 s, read 30 s, write 5 s, pool 2 s), and the AI service stops its model after 25 s, so it answers within the read timeout. No database write is open while the backend waits.
 
@@ -601,7 +601,7 @@ A proposal that breaks a rule goes back to the model with the reasons, at most t
 |---|---|
 | `source: "model"` | the model's week was accepted |
 | `source: "baseline"`, no `fallback_reason` | nothing to arrange this week, so the model was not called |
-| `source: "baseline"`, `fallback_reason` | the model was asked and the baseline was used: `invalid_output`, `budget_exceeded` (5 agent steps, 5 tool calls, 20,000 tokens), `timeout`, `provider_error`, or `not_configured` (no key, a refused key, or an unknown model) |
+| `source: "baseline"`, `fallback_reason` | there was a week to arrange, but no usable answer from a model, so the baseline was used: `invalid_output`, `budget_exceeded` (5 agent steps, 5 tool calls, 20,000 tokens), `timeout`, `provider_error`, or `not_configured` (no model ran: there is no key, the provider refused it, or the model is unknown) |
 
 A failing model never fails the request: the caller always gets a valid plan, labelled honestly. Logs record the reason and the usage counters, never the user's tasks or note.
 

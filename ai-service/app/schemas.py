@@ -144,7 +144,7 @@ class DayPlan(BaseModel):
 
 
 class FallbackReason(StrEnum):
-    """Why the plan is the baseline although the model was asked."""
+    """Why there is no usable answer from a model. NOT_CONFIGURED: no model ran."""
 
     BUDGET_EXCEEDED = "budget_exceeded"
     INVALID_OUTPUT = "invalid_output"  # still breaking the rules after the retries

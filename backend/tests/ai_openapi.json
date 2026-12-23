@@ -213,7 +213,7 @@
     "type": "object"
    },
    "FallbackReason": {
-    "description": "Why the plan is the baseline although the model was asked.",
+    "description": "Why there is no usable answer from a model. NOT_CONFIGURED: no model ran.",
     "enum": [
      "budget_exceeded",
      "invalid_output",
