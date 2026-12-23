@@ -69,7 +69,9 @@ def check_name_is_free(
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+async def health() -> dict[str, str]:
+    # async: answers even while every worker thread is busy, so a host that keeps
+    # checking does not restart a server that is only under load.
     return {"status": "ok"}
 
 

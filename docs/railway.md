@@ -12,7 +12,7 @@ browser --https/wss--> frontend (public) --private network--> backend (volume) -
 |---|---|---|---|
 | Credit | $5 once, for up to 30 days | $5 of usage a month | see [Memory and cost](#memory-and-cost) |
 | Services in a project | 5 | 3 | 3 |
-| Memory per service | 1 GB | 0.5 GB | at most 265 MB measured |
+| Memory per service | 1 GB | 0.5 GB | at most 268 MB measured |
 | Volumes | 3, of 0.5 GB | 1, of 0.5 GB | 1, under 1 MB so far |
 | Sleeps when idle | no | yes, after 5 to 10 minutes | better awake |
 | Credit card | no | no | |
@@ -47,7 +47,9 @@ The variables, with placeholder values, are in [`deploy/railway.env.example`](..
 - **Order:** start from three empty services. Set the names, root directories, variables and the volume, then connect the repository, so that the first build already has everything. Generate the domain last.
 - **Ports:** Railway checks health on `PORT`, and every image listens on it. The ports are fixed so that the private addresses are known.
 - **Volume and root:** Railway mounts volumes as root and [asks for `RAILWAY_RUN_UID=0`](https://docs.railway.com/volumes#permissions). `backend/start.sh` then gives the folder to `appuser` and starts the server without root's rights.
-- **WebSocket:** Streamlit needs one, and Railway supports it. Streamlit's origin check stays on: a page from the same address is accepted and another site gets 403. Do not turn off `enableCORS` or `enableXsrfProtection`. If the page stays blank, compare the `Origin` and `Host` headers first.
+- **Restarts:** Railway [keeps checking health](https://docs.railway.com/deployments/healthchecks#continuous-healthchecks) after a deployment, and restarts a service that does not answer, [at most 10 times](https://docs.railway.com/deployments/restart-policy#plan-limitations) on Trial and Free. So the backend's `/health` answers even when every worker thread is busy.
+- **Region:** if a region can be chosen, use the same one for all three. Calls between regions are slower.
+- **WebSocket:** Streamlit needs one, and [Railway supports it](https://docs.railway.com/networking/public-networking/specs-and-limits) over HTTP/1.1. The proxy always sends `X-Forwarded-Proto: https`, which is what makes the login cookie `Secure`. Streamlit's origin check stays on: a page from the same address is accepted and another site gets 403. Do not turn off `enableCORS` or `enableXsrfProtection`. If the page stays blank, compare the `Origin` and `Host` headers first.
 - **No demo account.** Only Docker Compose creates it. Never run `scripts/demo_data.py` against the public site: its password is in this repository.
 
 ## Before publishing
@@ -66,7 +68,7 @@ The variables, with placeholder values, are in [`deploy/railway.env.example`](..
 - [ ] Redeploy `backend`: the task and the plan are still there. A short break is expected, because a volume allows only one running copy.
 - [ ] `demo@example.com` cannot log in.
 - [ ] Open the address on a phone, on mobile data.
-- [ ] After a day, compare the usage page with the estimate below, and make a manual backup.
+- [ ] After a day, compare the usage page with the estimate below, and try a manual backup. Railway allows [10 per volume, up to half its size](https://docs.railway.com/volumes/backups#volume-backup-limits); its pages do not say whether Trial and Free include them.
 
 **Roll back:** in the service's Deployments tab, choose the previous deployment. Railway keeps its image for 24 hours on Trial and Free; after that, redeploy the older commit. Rolling back code does not change the data.
 
@@ -87,16 +89,16 @@ Measured on 2026-12-23 with Docker, with 512 MB and 1 CPU for each service and n
 | | Idle, just started | Highest |
 |---|---|---|
 | frontend | 71 MB | 92 MB |
-| backend | 102 MB | 265 MB |
+| backend | 102 MB | 268 MB |
 | ai-service | 87 MB | 125 MB |
 
-"Highest" covers 40 people signing up and logging in at once, 20 users building plans with 10 open browsers, and 5 PDF files of 4.7 MB at once. With the client of a hosted model loaded, the AI service reached 118 MB; no real model was called.
+"Highest" covers 100 people signing up at once, 20 users building plans with 10 open browsers, and 5 PDF files of 4.7 MB at once. With the client of a hosted model loaded, the AI service reached 118 MB; no real model was called.
 
 The first run of this test killed the backend at 20 logins at once. Password hashing now takes turns and gives its memory back.
 
-**Estimate, not a promise:** about 260 MB held around the clock costs about $2.60 a month at $10 per GB, plus processor time and storage. Use raises it. That is under $5, but not by much.
+**Estimate, not a promise.** Idle, with a health request every 5 seconds, the three services together held 0.27 GB and used 0.02 of a processor. At [Railway's prices](https://docs.railway.com/pricing/plans#resource-usage-pricing) ($10 per GB and $20 per vCPU a month) that is about $2.70 + $0.40 = **$3.10 a month**, before any use, storage and traffic. This assumes that Railway's machines behave like this one. $5 leaves room for a demo, not for steady traffic.
 
-With 60 logins in the same second on one CPU, some requests waited 30 seconds for a database connection and failed. That limit was there before and is not fixed.
+Bursts of requests: 100 sign-ups in the same second on one CPU took 7 seconds, and all succeeded. Before, 60 requests at once could lock the backend for 30 seconds and end in `500`: every thread was waiting for one of 15 database connections, and the requests that held them were waiting for a thread. Each request now opens its own connection (`backend/app/db.py`).
 
 ## What was checked
 
@@ -106,5 +108,9 @@ On one computer, with [`deploy/compose.hosted.yml`](../deploy/compose.hosted.yml
 - Restarting and then replacing every container: tasks, plan and login stayed.
 - A volume owned by root: without the change the backend cannot open the database; with it, it can, and the server runs without root's rights.
 - Names with both IPv4 and IPv6 addresses.
+- `SIGKILL` in the middle of writing, four times: all 39 confirmed tasks were there after the restart, and SQLite's integrity check passed.
+- WebSocket: `101` from the site's own address, `403` from another one.
 
-**Not checked:** Railway's own builder, proxy, network and volume; waking from sleep; the real cost.
+CI repeats the part with the root-owned volume, `PORT` and 0.5 GB on every pull request.
+
+**Not checked:** Railway's own builder, proxy, network and volume; waking from sleep; the real cost. A real AI model was never called.

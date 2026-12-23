@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Engine, NullPool, inspect, text
 from sqlmodel import Session, SQLModel, create_engine
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data/app.db")
@@ -12,7 +12,13 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data/app.db")
 
 def make_engine(url: str) -> Engine:
     # FastAPI runs `def` routes in a thread pool, so SQLite must allow other threads.
-    return create_engine(url, connect_args={"check_same_thread": False})
+    # NullPool opens the file for each request instead of sharing 15 connections.
+    # With a limit, a burst of requests can hold every thread waiting for a
+    # connection, while the requests that would return one wait for a thread: all
+    # of them hang for 30 seconds and then fail. Opening a local file is cheap.
+    return create_engine(
+        url, connect_args={"check_same_thread": False}, poolclass=NullPool
+    )
 
 
 engine = make_engine(DATABASE_URL)
