@@ -518,7 +518,31 @@ There is no fallback here: without the model nothing can be read, so the answer 
 
 Settings go in a git-ignored `.env` at the repository root (`.env.example` lists them), used with `uv run --env-file ../.env fastapi dev --port 8001`. Only OpenAI-compatible providers are installed (`pydantic-ai-slim[openai]`), which includes Ollama.
 
-`tests/test_agent.py` covers every rule and failure with `FunctionModel`, a scripted fake, and `tests/conftest.py` makes any real model call raise. These tests prove the wiring and the rules. They say nothing about the quality of a real model's plans: that is what the evaluation dataset will measure.
+`tests/test_agent.py` covers every rule and failure with `FunctionModel`, a scripted fake, and `tests/conftest.py` makes any real model call raise. These tests prove the wiring and the rules. They say nothing about how good a real model's answers are: that is what the evaluation below measures.
+
+### Evaluation
+
+`ai-service/evals/cases.yaml` holds 15 synthetic cases in Hebrew and English, each with its expected answer: nine texts to import, four changes of the free time, and two notes for the weekly plan. Among them are a lecture transcript with one buried announcement, a text with nothing to find, a moved deadline, and three prompt injections.
+
+Each case goes through the route the backend calls, so what is scored is what the user would get: after the code's checks, the retries and the computed dates. The checks in `evals/evaluators.py` are plain code, with no model judging another: *Nothing invented*, for example, is the share of the answer that was really asked for.
+
+```bash
+cd ai-service
+uv run python -m evals.run_evals --all                          # offline baseline: no key, no network
+uv run --env-file ../.env python -m evals.run_evals --all --save  # the model in .env
+```
+
+**Results.** *Fully right* counts the cases where every check is 100%.
+
+| Date | `AI_MODEL` | Fully right | Answered | Found | Nothing invented | Dates right | Details right | Says what is missing | Note followed | Requests / tokens per case |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-23 | none (baseline) | 3 of 15 | 100% | 82% | 53% | 33% | 38% | 67% | 50% | – |
+
+- **No real model has been measured yet.** The baseline is a few word searches (`evals/baseline.py`): the score a real model has to beat, not a measure of one.
+- Three cases are held out: leave out `--all` while changing a prompt, and add it to check the final version. `--repeat 3` asks everything three times, since a model does not always give the same answer.
+- `--save` writes every case's scores to `evals/results/`.
+- `tests/test_evals.py` runs in CI: a scripted perfect model gets 15 of 15, and each kind of mistake lowers only its own check.
+- Not measured: PDF files, texts long enough to be shortened, and how the results look to a user. Fifteen cases compare models on this task only.
 
 ## Project layout
 
@@ -571,6 +595,7 @@ ai-service/
     reader.py      the agent that reads tasks out of text, and the checks on its answers
     changes.py     the agent that turns a sentence into changes of the free time
     dates.py       computes dates such as "next Sunday" from the day of the text
+  evals/           evaluation cases, their checks, the offline baseline, dated results
   tests/           pytest tests, including randomized checks of the rules
   Dockerfile
 ```
