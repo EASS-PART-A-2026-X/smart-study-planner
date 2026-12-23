@@ -1,0 +1,61 @@
+# A rehearsal of the hosted setup, on this computer only:
+#
+#     docker compose -f deploy/compose.hosted.yml up --build --wait
+#
+# Then open http://localhost:18501. It copies what differs on Railway: ports
+# from PORT, 0.5 GB and 1 CPU per service, a backend that starts as root, names
+# with both IPv4 and IPv6 addresses, no demo account, and only the frontend
+# reachable from outside. It has its own data volume.
+name: smart-study-planner-hosted
+
+x-limits: &limits
+  mem_limit: 512m
+  memswap_limit: 512m # no swap to hide behind
+  cpus: 1
+  restart: on-failure:10
+
+services:
+  ai-service:
+    <<: *limits
+    build: ../ai-service
+    environment:
+      PORT: 8001
+      AI_MODEL: test
+    healthcheck: &health
+      test: ["CMD", "python", "-c", "import os, urllib.request as r; r.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
+      start_interval: 1s
+
+  backend:
+    <<: *limits
+    build: ../backend
+    user: "0:0" # what RAILWAY_RUN_UID=0 does
+    environment:
+      PORT: 8000
+      AI_SERVICE_URL: http://ai-service:8001
+      DATABASE_URL: sqlite:////app/data/app.db
+    volumes:
+      - hosted-data:/app/data
+    healthcheck: *health
+
+  frontend:
+    <<: *limits
+    build: ../frontend
+    environment:
+      PORT: 8080
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:18501:8080"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import os, urllib.request as r; r.urlopen('http://127.0.0.1:' + os.environ['PORT'] + '/_stcore/health', timeout=2)"]
+
+networks:
+  default:
+    enable_ipv6: true
+
+volumes:
+  hosted-data:

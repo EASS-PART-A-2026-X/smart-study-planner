@@ -76,6 +76,15 @@ python scripts/check_stack.py
 
 needs only Python and Docker. With a throwaway account it checks that a plan is built through all the services, replaces every container and checks that the plan is still there, then stops the AI service and checks that a new plan answers `503` while the saved plan and the tasks keep working. It never deletes the volume. CI runs it on every pull request, followed by the [browser test](#end-to-end-test-in-a-real-browser).
 
+## Hosting
+
+Not deployed yet. [Hosting on Railway](docs/railway.md) lists the services, settings, plan limits and what is still missing. To try the hosted setup on this computer, with 0.5 GB per service and no demo account:
+
+```bash
+docker compose -f deploy/compose.hosted.yml up --build --wait     # http://localhost:18501
+docker compose -f deploy/compose.hosted.yml down                  # add --volumes to delete its data
+```
+
 ## Runbook
 
 Every command here was run on 2026-12-23 on a clean clone, on Windows 11 with Docker Desktop, except the real-model run.
@@ -674,6 +683,8 @@ Fifteen cases can compare models on this task; they are not a general ranking. T
 ```
 docker-compose.yml  the three services, the demo data and the data volume
 scripts/check_stack.py  checks the running stack: a plan, persistence, a stopped AI service
+docs/railway.md     hosting on Railway: settings, limits, checks, what is missing
+deploy/             a local rehearsal of the hosted setup, and its variables with placeholders
 backend/
   app/
     main.py        routes and startup
@@ -693,6 +704,7 @@ backend/
     ai_client.py   the only HTTP client for the AI service: timeouts, errors, retries
   tests/           pytest tests; ai_openapi.json is the AI service's published schema
   scripts/demo_data.py  creates a demo account with sample data
+  start.sh         what the container starts: gives a root-owned volume to appuser, then the API
   Dockerfile
 frontend/
   main.py          what `streamlit run` starts: the page and the login cookie's route

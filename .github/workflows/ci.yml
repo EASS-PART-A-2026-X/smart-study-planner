@@ -67,6 +67,12 @@ jobs:
       - run: uv run playwright install --with-deps chromium
       - name: The browser test against the stack
         run: uv run pytest frontend/e2e --base-url http://127.0.0.1:8501
+      - name: The hosted setup (a volume owned by root, PORT, 0.5 GB)
+        run: |
+          docker compose -f deploy/compose.hosted.yml up --build --wait
+          docker compose -f deploy/compose.hosted.yml exec -T backend sh -c \
+            'test "$(stat -c %U /proc/1)" = appuser && test "$(stat -c %U data/app.db)" = appuser'
+          docker compose -f deploy/compose.hosted.yml down --volumes
       - name: Container logs
         if: failure()
         run: docker compose ps -a && docker compose logs --tail 100
