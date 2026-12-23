@@ -340,7 +340,7 @@ def test_a_failed_save_keeps_the_window(backend):  # noqa: F811
 
     at.button(key="change-save").click().run()
 
-    assert "Cannot reach the backend" in at.error[0].value
+    assert "Cannot reach the server" in at.error[0].value
     assert ticks(at)
 
 

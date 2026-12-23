@@ -191,8 +191,7 @@ def _request(method: str, path: str, **kwargs) -> httpx.Response:
         response = httpx.request(method, f"{BACKEND_URL}{path}", verify=TLS, **kwargs)
     except NOT_SENT as exc:
         raise BackendUnavailable(
-            f"Cannot reach the backend at {BACKEND_URL}. "
-            "Start it (uv run fastapi dev in backend/), then try again.",
+            "Cannot reach the server. Check that it is running, then try again.",
             "unavailable",
         ) from exc
     except httpx.TransportError as exc:  # sent, but no complete reply

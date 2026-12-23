@@ -334,7 +334,7 @@ def test_backend_down_on_the_plan_page_shows_the_next_step(backend):
     at.button_group(key="page").set_value("plan").run()
 
     assert not at.exception
-    assert "Cannot reach the backend" in at.error[0].value
+    assert "Cannot reach the server" in at.error[0].value
 
 
 def test_free_time_is_saved_as_the_backend_expects(backend):

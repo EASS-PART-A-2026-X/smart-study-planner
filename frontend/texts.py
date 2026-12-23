@@ -644,7 +644,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     # ---- Errors (shown in Hebrew; in English api.py's own message is shown) ----
     "err_unavailable": {
-        "en": "Cannot reach the server.",
+        "en": "Cannot reach the server. Check that it is running, then try again.",
         "he": "אין חיבור לשרת. יש לוודא שהוא פועל ולנסות שוב.",
     },
     "err_no_answer_read": {

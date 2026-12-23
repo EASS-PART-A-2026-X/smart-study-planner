@@ -129,7 +129,7 @@ def test_a_time_that_passed_today_is_not_ahead(backend):  # noqa: F811
             "There is nothing upcoming to export.",
             id="nothing-left",
         ),
-        pytest.param(httpx.ConnectError("no"), "Cannot reach the backend", id="down"),
+        pytest.param(httpx.ConnectError("no"), "Cannot reach the server", id="down"),
     ],
 )
 def test_a_failure_leaves_nothing_to_download(backend, answer, words):  # noqa: F811
