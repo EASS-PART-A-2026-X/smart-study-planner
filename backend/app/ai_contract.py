@@ -102,6 +102,7 @@ class DayPlan(BaseModel):
 class FallbackReason(StrEnum):
     BUDGET_EXCEEDED = "budget_exceeded"
     INVALID_OUTPUT = "invalid_output"
+    NOT_CONFIGURED = "not_configured"
     PROVIDER_ERROR = "provider_error"
     TIMEOUT = "timeout"
 

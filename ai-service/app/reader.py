@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
 
-from app.agent import MODEL
+from app.agent import READING_MODEL
 from app.dates import DateRef, resolve
 from app.schemas import (
     MAX_ITEMS,
@@ -164,7 +164,7 @@ class ExtractDeps:
 
 
 reader_agent = Agent(
-    MODEL,
+    READING_MODEL,
     output_type=Extraction,
     deps_type=ExtractDeps,
     instructions=(

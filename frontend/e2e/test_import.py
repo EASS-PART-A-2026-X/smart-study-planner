@@ -57,11 +57,13 @@ class Model(BaseHTTPRequestHandler):
     items: ClassVar[list[dict]] = []
     status = 200
     delay = 0.0
+    failure = None
 
     def do_POST(self):
         self.rfile.read(int(self.headers["Content-Length"]))
         time.sleep(Model.delay)
-        answer = {"items": Model.items, "failure_reason": None, "partly_read": False}
+        answer = {"items": Model.items, "partly_read": False}
+        answer["failure_reason"] = Model.failure
         body = json.dumps(answer).encode()
         self.send_response(Model.status)
         self.send_header("Content-Type", "application/json")
@@ -206,6 +208,7 @@ class User:
 @pytest.fixture(autouse=True)
 def model():
     Model.items, Model.status, Model.delay = [], 200, 0.0
+    Model.failure = None
     return Model
 
 
@@ -350,13 +353,49 @@ def test_a_double_click_saves_once(new_user, model):
     assert len(user.saved()) == 1
 
 
-def test_a_failed_reading_keeps_the_text_and_can_be_tried_again(new_user, model):
-    user = new_user()
-    model.items, model.status = [no_course_quiz()], 500
+# What went wrong, as the stand-in for the AI service reports it, and what the user
+# reads about it. Only the last one is about the text.
+FAILURES = {
+    "no-model": (
+        {"failure": "not_configured"},
+        {
+            "en": "This feature isn't available here yet",
+            "he": "האפשרות הזו עדיין לא זמינה",
+        },
+    ),
+    "service-down": (
+        {"status": 500},
+        {
+            "en": "Reading texts isn't working right now",
+            "he": "קריאת טקסטים לא פועלת כרגע",
+        },
+    ),
+    "model-down": (
+        {"failure": "provider_error"},
+        {
+            "en": "Reading texts isn't working right now",
+            "he": "קריאת טקסטים לא פועלת כרגע",
+        },
+    ),
+    "unclear-text": (
+        {"failure": "invalid_output"},
+        {"en": "Couldn't find reliable details", "he": "לא הצלחנו למצוא בטקסט הזה"},
+    ),
+}
+
+
+@pytest.mark.parametrize("failure", FAILURES)
+@pytest.mark.parametrize("language", ["en", "he"])
+def test_a_failure_says_why_and_keeps_the_text(new_user, model, language, failure):
+    user, (problem, words) = new_user(language), FAILURES[failure]
+    for name, value in problem.items():
+        setattr(model, name, value)
     user.read_text()
-    expect(user.page.get_by_text("Nothing was saved.")).to_be_visible()
+    expect(user.page.get_by_text(words[language])).to_be_visible()
     expect(user.widget("import-text").get_by_role("textbox")).to_have_value(TEXT)
-    model.status = 200
+    assert user.saved() == []
+
+    model.items, model.status, model.failure = [no_course_quiz()], 200, None
     user.click("import-find")
     expect(user.widget("import-save")).to_be_visible()
 

@@ -69,10 +69,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "צריך לבחור מתי הטקסט נכתב.",
     },
     "import_failed": {
-        "en": "Couldn't read the text right now. Nothing was saved. "
-        "Try again in a few minutes.",
-        "he": "לא הצלחנו לקרוא את הטקסט כרגע. שום דבר לא נשמר. "
-        "אפשר לנסות שוב בעוד כמה דקות.",
+        "en": "Reading texts isn't working right now. The problem is not in your text, "
+        "and nothing was saved. Try again in a few minutes.",
+        "he": "קריאת טקסטים לא פועלת כרגע. הבעיה היא לא בטקסט שלך, "
+        "ושום דבר לא נשמר. אפשר לנסות שוב בעוד כמה דקות.",
     },
     "import_failed_bad": {
         "en": "Couldn't find reliable details in this text. Nothing was saved. "
@@ -425,10 +425,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "בתאריך אחד בלבד.",
     },
     "change_failed": {
-        "en": "Couldn't read your text right now. Nothing was changed. "
-        "Try again in a few minutes.",
-        "he": "לא הצלחנו לקרוא את הטקסט כרגע. שום דבר לא השתנה. "
-        "אפשר לנסות שוב בעוד כמה דקות.",
+        "en": "Reading texts isn't working right now. The problem is not in your text, "
+        "and nothing was changed. Try again in a few minutes.",
+        "he": "קריאת טקסטים לא פועלת כרגע. הבעיה היא לא בטקסט שלך, "
+        "ושום דבר לא השתנה. אפשר לנסות שוב בעוד כמה דקות.",
     },
     "change_failed_bad": {
         "en": "Couldn't understand this text reliably. Nothing was changed. "
@@ -541,6 +541,10 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "the AI model used up its budget",
         "he": "מודל ה-AI חרג מהמכסה שלו",
     },
+    "reason_not_configured": {
+        "en": "no AI model is set up",
+        "he": "לא מוגדר מודל AI",
+    },
     "reason_timeout": {
         "en": "the AI model took too long",
         "he": "מודל ה-AI לקח יותר מדי זמן",
@@ -628,6 +632,13 @@ TEXTS: dict[str, dict[str, str]] = {
     "plan_failed_bad": {
         "en": "Couldn't use the new plan. Your previous plan is kept.",
         "he": "לא הצלחנו להשתמש בתוכנית החדשה. התוכנית הקודמת נשמרה.",
+    },
+    # No AI model is set up. Said in both windows, and never about the text.
+    "ai_not_set_up": {
+        "en": "This feature isn't available here yet. The problem is not in your text, "
+        "and nothing was saved. For now, you can fill in the details by hand.",
+        "he": "האפשרות הזו עדיין לא זמינה כאן. הבעיה היא לא בטקסט שלך, "
+        "ושום דבר לא נשמר. בינתיים אפשר למלא את הפרטים ידנית.",
     },
     "tech_details": {"en": "Technical details", "he": "פרטים טכניים"},
     "tech_unavailable": {

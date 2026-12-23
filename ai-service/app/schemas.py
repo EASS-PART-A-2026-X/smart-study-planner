@@ -148,6 +148,7 @@ class FallbackReason(StrEnum):
 
     BUDGET_EXCEEDED = "budget_exceeded"
     INVALID_OUTPUT = "invalid_output"  # still breaking the rules after the retries
+    NOT_CONFIGURED = "not_configured"  # no model or key: trying again cannot help
     PROVIDER_ERROR = "provider_error"
     TIMEOUT = "timeout"
 

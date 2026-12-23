@@ -138,6 +138,8 @@ Without the `chown` line the file belongs to root, the backend can only read it,
 | The AI service is stopped or too slow | 503 | `Couldn't create a new plan right now. Your previous plan is kept. Try again in a few minutes.` | the backend, 3 tries in all |
 | The AI service's answer breaks the contract | 502 | `Couldn't use the new plan. Your previous plan is kept.` | nobody: the same answer would come back |
 | The model is slow, over its budget, unreachable, or breaks the rules | 200 | a plan made by code; its details say `The plan was calculated by the planning rules, because ...` | the agent, at most twice, only for a broken rule |
+| No model or no key is set up, and a text has to be read | 503, `AI is not set up` | `This feature isn't available here yet. The problem is not in your text, and nothing was saved. For now, you can fill in the details by hand.` | nobody: it would not help |
+| The AI service or its model does not answer, and a text has to be read | 503 | `Reading texts isn't working right now. The problem is not in your text, and nothing was saved. Try again in a few minutes.` | the backend, 3 tries in all, if the service itself did not answer |
 | The model finds nothing reliable in a text to import | 502 | `Couldn't find reliable details in this text. Nothing was saved. Try a shorter part of it, or add the tasks by hand.` | the agent, as above |
 | The backend is stopped | none | `Cannot reach the server. Check that it is running, then try again.` | nobody: the next click tries again |
 | The login has expired | 401 | `Your session has ended. Please log in again.` | nobody |
@@ -157,7 +159,7 @@ Open **Weekly study plan** and ask for a new plan. After about 15 seconds the me
 
 ### Run with a real model (optional)
 
-Without this, `AI_MODEL=test`: plans are made by the planning rules, and importing a text or describing a change finds nothing, because the test model understands nothing.
+Without this, `AI_MODEL=test`: plans are made by the planning rules, and importing a text or describing a change says that the feature is not available, because the test model cannot read.
 
 1. Copy `.env.example` to `.env`. Set `AI_MODEL`, for example `openai:<model-id>`, and uncomment that provider's key. Never commit the file: Git ignores it.
 2. Run `docker compose up --wait`.
@@ -300,7 +302,7 @@ text or PDF -> backend --POST /extract--> ai-service (the model points at quotes
 - `exists_in` lists the courses where a similar task (the same title, or the same type on the same day) is already saved, so a duplicate is noticed once the user picks the course.
 - `POST /import/confirm` checks for duplicates again and refuses the whole list with `409` and their places, unless such an item has `duplicate_ok: true`. This also makes it safe to save again after a lost answer.
 - When the text moves the date of an existing task, the suggestion has that `task`, and confirming changes only its date.
-- A model that failed is an error (`502` or `503`), never an empty list, which would look like "no tasks in this text".
+- A model that failed is an error, never an empty list, which would look like "no tasks in this text". `503 {"detail": "AI is not set up"}` means that there is no model or key, `503 {"detail": "AI service unavailable"}` that it did not answer, and only `502` that the text gave no reliable answer.
 - A PDF can have up to 5 MB and 60 pages. Its text is read in memory with PDFium, which keeps Hebrew and numbers in reading order; the file is never stored. A scanned PDF has no text and is refused with that reason.
 
 ### Changing the free time in your own words
@@ -599,7 +601,7 @@ A proposal that breaks a rule goes back to the model with the reasons, at most t
 |---|---|
 | `source: "model"` | the model's week was accepted |
 | `source: "baseline"`, no `fallback_reason` | nothing to arrange this week, so the model was not called |
-| `source: "baseline"`, `fallback_reason` | the model was asked and the baseline was used: `invalid_output`, `budget_exceeded` (5 agent steps, 5 tool calls, 20,000 tokens), `timeout` or `provider_error` |
+| `source: "baseline"`, `fallback_reason` | the model was asked and the baseline was used: `invalid_output`, `budget_exceeded` (5 agent steps, 5 tool calls, 20,000 tokens), `timeout`, `provider_error`, or `not_configured` (no key, a refused key, or an unknown model) |
 
 A failing model never fails the request: the caller always gets a valid plan, labelled honestly. Logs record the reason and the usage counters, never the user's tasks or note.
 
@@ -616,7 +618,7 @@ A failing model never fails the request: the caller always gets a valid plan, la
 
 A transcript is far longer than what the model should read, and nearly all of it is about the material. So in a text over 12,000 characters, code picks the parts that mention tasks or dates, and the answer says `partly_read: true`. Something announced without any such word can be missed.
 
-There is no fallback here: without the model nothing can be read, so the answer has a `failure_reason` and no items. With `AI_MODEL=test` it is always `invalid_output`.
+There is no fallback here: without the model nothing can be read, so the answer has a `failure_reason` and no items. With `AI_MODEL=test` it is always `not_configured`: the test model makes answers up, so it is not asked to read.
 
 ### Changing the free time from text
 

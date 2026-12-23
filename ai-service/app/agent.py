@@ -8,7 +8,8 @@ the model with the reasons, a limited number of times.
 import os
 from dataclasses import dataclass
 
-from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
+from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits, UserError
+from pydantic_ai.models.test import TestModel
 
 from app.planner import proposal_problems, to_hours, to_units
 from app.schemas import WEEKDAYS, Assessment, PlanRequest, PlanResponse, ProposedWeek
@@ -29,6 +30,18 @@ class PlanDeps:
 # "<provider>:<model>", such as "ollama:<tag>". "test" is the built-in TestModel:
 # no network, no key, no cost.
 MODEL = os.getenv("AI_MODEL", "test")
+
+
+class NoModel(TestModel):
+    """Stands in for the test model where a text has to be understood. The test model
+    makes answers up without reading, and rejecting them would look as if the user's
+    text were the problem. So it says that there is no model."""
+
+    async def request(self, *args, **kwargs):
+        raise UserError("AI_MODEL is not set to a real model")
+
+
+READING_MODEL = NoModel() if MODEL == "test" else MODEL
 
 plan_agent = Agent(
     MODEL,

@@ -300,21 +300,25 @@ def test_a_slow_model_times_out(client, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "error",
+    ("error", "reason"),
     [
-        pytest.param(ModelHTTPError(500, "model"), id="provider-500"),
-        pytest.param(ModelHTTPError(401, "model"), id="bad-key"),
-        pytest.param(ModelAPIError("model", "unreachable"), id="unreachable"),
-        pytest.param(UserError("set an API key"), id="missing-key"),
+        (ModelHTTPError(500, "model"), "provider_error"),
+        (ModelHTTPError(429, "model"), "provider_error"),
+        (ModelAPIError("model", "unreachable"), "provider_error"),
+        (UserError("set an API key"), "not_configured"),
+        (ModelHTTPError(401, "model"), "not_configured"),  # a wrong key
+        (ModelHTTPError(404, "model"), "not_configured"),  # no such model
+        (ImportError("install the provider's package"), "not_configured"),
     ],
+    ids=str,
 )
-def test_a_provider_failure_falls_back(client, error):
+def test_a_provider_failure_falls_back(client, error, reason):
     def fails(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         raise error
 
     plan = post(client, FunctionModel(fails))
 
-    assert plan == baseline_plan() | {"fallback_reason": "provider_error"}
+    assert plan == baseline_plan() | {"fallback_reason": reason}
 
 
 def test_nothing_to_arrange_needs_no_model(client):

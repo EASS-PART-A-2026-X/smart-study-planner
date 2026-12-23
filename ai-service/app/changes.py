@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
 
-from app.agent import MODEL
+from app.agent import READING_MODEL
 from app.dates import DateRef, Weekday, resolve
 from app.reader import numbers_in, plain
 from app.schemas import ChangeRequest, ReviewFlag, SuggestedChange
@@ -66,7 +66,7 @@ class ChangeDeps:
 
 
 change_agent = Agent(
-    MODEL,
+    READING_MODEL,
     output_type=ProposedChanges,
     deps_type=ChangeDeps,
     instructions=(

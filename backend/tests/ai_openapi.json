@@ -217,6 +217,7 @@
     "enum": [
      "budget_exceeded",
      "invalid_output",
+     "not_configured",
      "provider_error",
      "timeout"
     ],

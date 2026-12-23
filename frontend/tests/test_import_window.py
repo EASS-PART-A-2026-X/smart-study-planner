@@ -337,7 +337,7 @@ def test_an_empty_or_partial_reading_says_so(backend):  # noqa: F811
     [
         (
             httpx.Response(503, json={"detail": "AI service unavailable"}),
-            "Couldn't read the text right now. Nothing was saved.",
+            "The problem is not in your text, and nothing was saved. Try again",
             "(503)",
         ),
         (
@@ -345,7 +345,11 @@ def test_an_empty_or_partial_reading_says_so(backend):  # noqa: F811
             "Couldn't find reliable details in this text. Nothing was saved.",
             "(502)",
         ),
-        (httpx.ReadTimeout("slow"), "Couldn't read the text right now.", "in time"),
+        (
+            httpx.ReadTimeout("slow"),
+            "Reading texts isn't working right now.",
+            "in time",
+        ),
     ],
     ids=["503", "502", "timeout"],
 )
@@ -366,6 +370,20 @@ def test_a_failed_reading_keeps_the_text(
     assert message in at.error[0].value
     details = next(e for e in at.expander if e.label == "Technical details")
     assert technical in details.caption[0].value
+    assert at.text_area(key="import-text").value == "the announcement"
+
+
+def test_without_a_model_the_text_is_kept_and_not_blamed(backend):  # noqa: F811
+    backend.post("/import/text").mock(
+        return_value=httpx.Response(503, json={"detail": "AI is not set up"})
+    )
+    at = opened(backend)
+    at.text_area(key="import-text").input("the announcement")
+    at.button(key="import-find").click().run()
+    assert at.info[0].value.startswith("This feature isn't available here yet.")
+    assert "Try again" not in at.info[0].value  # it would not help
+    assert not at.error
+    assert "Technical details" not in [e.label for e in at.expander]
     assert at.text_area(key="import-text").value == "the announcement"
 
 

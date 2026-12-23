@@ -43,11 +43,12 @@ class Model:
 
     def reset(self) -> None:
         self.changes, self.not_covered, self.status, self.delay = [], False, 200, 0.0
+        self.failure = None
 
     def change(self, sent: dict) -> tuple[int, dict]:
         time.sleep(self.delay)
         answer = {"changes": self.changes, "not_covered": self.not_covered}
-        return self.status, answer | {"failure_reason": None}
+        return self.status, answer | {"failure_reason": self.failure}
 
     def plan(self, sent: dict) -> tuple[int, dict]:
         """A valid week: all free hours for the one task there is."""
@@ -242,17 +243,51 @@ def test_closing_the_window_saves_nothing(new_user, model):
     assert user.plan()["outdated"] is False
 
 
+# What went wrong, as the stand-in for the AI service reports it, and what the user
+# reads about it. Only the last one is about the text.
+FAILURES = {
+    "no-model": (
+        {"failure": "not_configured"},
+        {
+            "en": "This feature isn't available here yet",
+            "he": "האפשרות הזו עדיין לא זמינה",
+        },
+    ),
+    "service-down": (
+        {"status": 500},
+        {
+            "en": "Reading texts isn't working right now",
+            "he": "קריאת טקסטים לא פועלת כרגע",
+        },
+    ),
+    "model-down": (
+        {"failure": "provider_error"},
+        {
+            "en": "Reading texts isn't working right now",
+            "he": "קריאת טקסטים לא פועלת כרגע",
+        },
+    ),
+    "unclear-text": (
+        {"failure": "invalid_output"},
+        {"en": "Couldn't understand this text", "he": "לא הצלחנו להבין את הטקסט"},
+    ),
+}
+
+
+@pytest.mark.parametrize("failure", FAILURES)
 @pytest.mark.parametrize("language", ["en", "he"])
-def test_a_failure_keeps_the_text_and_can_be_tried_again(new_user, model, language):
+def test_a_failure_says_why_and_keeps_the_text(new_user, model, language, failure):
     user, text = new_user(language), TEXTS[language][0]
-    model.changes, model.status = [sick(text)], 500
+    plan, (problem, words) = user.plan(), FAILURES[failure]
+    vars(model).update(problem)
     user.describe(text)
-    expect(user.page.get_by_text(WORDS[language]["failed"])).to_be_visible()
+    expect(user.page.get_by_text(words[language])).to_be_visible()
     box = user.widget("change-text").get_by_role("textbox")
     expect(box).to_have_value(text)
-    assert user.saved() == user.limits
+    assert (user.saved(), user.plan()) == (user.limits, plan)
 
-    model.status = 200
+    model.reset()
+    model.changes = [sick(text)]
     user.click("change-find")
     expect(user.item(0)).to_contain_text(text)
 
