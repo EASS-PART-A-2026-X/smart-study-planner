@@ -82,6 +82,14 @@ class Constraints(TypedDict):
     saved: bool  # False until the user saves them once
 
 
+class ChangeProposal(TypedDict):
+    """What a text asks to change in the free time; nothing is saved (ChangeProposal)."""
+
+    changes: list[dict]  # quote, kind, dates, weekday, hours, flags
+    not_covered: bool  # the text also asks for something that cannot be done
+    proposed: dict  # the free time if all of the changes are accepted
+
+
 class Plan(TypedDict):
     """The saved study plan (PlanPublic); see the backend's README section."""
 
@@ -339,6 +347,13 @@ class Backend:
 
     def save_constraints(self, constraints: dict) -> Constraints:
         return _json(self._call("PUT", "/constraints", json=constraints))
+
+    def suggest_change(self, text: str) -> ChangeProposal:
+        """What a sentence asks to change. Slow like a plan: the AI service reads it."""
+        body = {"text": text}
+        return _json(
+            self._call("POST", "/constraints/suggest", json=body, timeout=PLAN_TIMEOUT)
+        )
 
     def get_plan(self) -> Plan | None:
         """The saved plan, or None before the first one."""

@@ -347,6 +347,7 @@ Each course has one pastel color, the same in the list, the course cards and the
 **Weekly study plan:**
 
 - **Free study time** opens a dialog for the hours free on each day of the week (in half hours), the dates with no study time (chosen from the next 8 weeks), and an optional note for the plan. Before it is saved, it is the screen's main action.
+- **Describe a change** takes the user's own words in Hebrew or English, such as "I'm sick tomorrow, and from now on I have 4 hours on Mondays". It shows exactly what would change ("Every Monday: 4 hours instead of 2 hours") next to the words it comes from, and marks a date that was calculated or a number to check. Each change can be unticked or corrected, or the text reworded. It says when only part of the text could be used, and nothing is saved until the user confirms. Saving changes only the free time: the plan stays, marked as out of date, until the user updates it. If the free time was changed in another tab meanwhile, the changes are shown again instead of overwriting it. With the default `AI_MODEL=test` reading always fails, since there is no model to read the text.
 - **Create study plan** asks the backend for a plan from the open tasks; it can take up to a minute, so the page shows a spinner.
 - The week is a grid of day cards, Sunday to Saturday (right to left in Hebrew), as many per row as the screen fits. Each card shows the day's free time and what to study, for which course, for how long, in words such as "1.5 hours" or "שעה וחצי".
 - Each task has one line on what the plan checked, in planning words: all of its study time is in the plan, the plan is still some hours short before the due date, it needs an estimate, its date has passed, or it is due after 8 weeks. Opening it shows the study time needed, in the plan (and this week), and still missing.
@@ -371,6 +372,7 @@ uv run ruff check .
 
 `tests/test_app.py` runs the page with Streamlit's `AppTest` (no browser) and fakes the backend with `respx`, so each state can be produced on demand: the landing screen, log in and sign up (including a wrong password and a validation error), both views and the empty state, the backend being down, an expired session, a write whose reply was lost, and the exact JSON the forms send with the user's token.
 `tests/test_plan_page.py` covers the weekly study plan the same way: the one main action in each state (no free time yet, no plan yet, a plan, an outdated plan with a single update button), the day cards (with titles escaped as HTML), each task's planning line and its breakdown, the details, the exact free time JSON sent, a 422 in words, the AI service down (503) or answering badly (502) with the saved plan still shown and technical details on demand, the backend down, the 100-second timeout, Hebrew, and Hebrew durations.
+`tests/test_change_window.py` covers describing a change of the free time: the exact changes shown, unticking, correcting and rewording, partial and unsupported texts, the failures, free time changed elsewhere, and that the plan is never rebuilt.
 `tests/test_today.py` covers the Today card (what it says in each state of the plan), the timer (start, stop, under a minute, forgotten), study time added by hand and deleted, and marking done and back.
 `tests/test_import_window.py` covers the import window: what is sent, the tags, editing, a moved date, missing details, likely duplicates, a PDF, and the failures.
 `tests/test_boundary.py` checks that only `api.py` talks HTTP.
@@ -378,6 +380,8 @@ uv run ruff check .
 #### End-to-end test in a real browser
 
 `e2e/test_e2e.py` replays the product's main promise with Playwright, against the real frontend, backend and database: after a user adds a task to a course, it appears; after they log out and back in, it is still there, so it came from the backend; after they delete it, it is gone. Each run signs up a new throwaway account (`e2e-<random>@example.com`).
+
+`e2e/test_change.py` changes the free time in words, in both languages and at a phone's width. `e2e/private_stack.py` starts a frontend and a backend with an empty temporary database for it, and a small server in place of the AI service, because the test model understands nothing. So it also runs alone, with nothing started: `uv run pytest e2e/test_change.py --browser-channel chrome`. How well a real model understands a text is not covered.
 
 Start the backend and the frontend as above, then from `frontend/`:
 
@@ -539,6 +543,7 @@ frontend/
   import_view.py   the import window: a text or PDF, then the items found, to edit and save
   plan_view.py     Weekly study plan: the free time dialog, creating a plan, day cards, each task's planning line
   dialogs.py       pop-up forms: add/edit task, add/rename/delete course
+  change_view.py   changing the free time in the user's own words
   labels.py        names, course colors and due-date wording
   texts.py         every interface text in English and Hebrew, and the current language
   api.py           every HTTP call to the backend, with user-facing error messages

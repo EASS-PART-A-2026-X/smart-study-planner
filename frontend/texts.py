@@ -339,6 +339,131 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "save": {"en": "Save free time", "he": "שמירת הזמן הפנוי"},
     "hours_saved": {"en": "Saved your free study time.", "he": "הזמן הפנוי נשמר."},
+    # Changing the free time in the user's own words
+    "change_open": {"en": "Describe a change", "he": "לספר מה השתנה"},
+    "dlg_change": {"en": "What changed?", "he": "מה השתנה?"},
+    "change_text": {
+        "en": "Describe the change in your own words",
+        "he": "אפשר לכתוב במילים שלך",
+    },
+    "change_placeholder": {
+        "en": "I'm away from Sunday to Tuesday, and from now on I have 4 hours on Mondays",
+        "he": "אין לי זמן מיום ראשון עד שלישי, ומעכשיו יש לי 4 שעות בימי שני",
+    },
+    "change_help": {
+        "en": "You can take days off, free them again, or change the hours of a "
+        "weekday in every week.",
+        "he": "אפשר לבטל לימודים בימים מסוימים, לפנות אותם שוב, או לשנות את השעות "
+        "של יום קבוע בשבוע.",
+    },
+    "change_find": {"en": "See what will change", "he": "לראות מה ישתנה"},
+    "change_reading": {
+        "en": "Reading your text. This can take up to a minute...",
+        "he": "קוראים את הטקסט. זה יכול לקחת עד דקה...",
+    },
+    "change_need_text": {
+        "en": "Write what changed first.",
+        "he": "קודם כותבים מה השתנה.",
+    },
+    "change_none": {
+        "en": "No change was found. Your free time may already be like that, or the "
+        "text can be made clearer, for example with a date.",
+        "he": "לא נמצא שינוי. אולי הזמן הפנוי כבר מוגדר כך, ואולי כדאי לכתוב ברור "
+        "יותר, למשל עם תאריך.",
+    },
+    "change_cannot": {
+        "en": "This cannot be done from a text. You can take whole days off, free them "
+        "again, or change the hours of a weekday in every week.",
+        "he": "את זה אי אפשר לשנות מטקסט. אפשר לבטל לימודים בימים שלמים, לפנות אותם "
+        "שוב, או לשנות את השעות של יום קבוע בשבוע.",
+    },
+    "change_partly": {
+        "en": "Only part of your text is below. The rest cannot be done from a text, "
+        "such as fewer hours on one date only.",
+        "he": "רק חלק מהטקסט מופיע כאן. את השאר אי אפשר לשנות מטקסט, למשל פחות שעות "
+        "בתאריך אחד בלבד.",
+    },
+    "change_failed": {
+        "en": "Couldn't read your text right now. Nothing was changed. "
+        "Try again in a few minutes.",
+        "he": "לא הצלחנו לקרוא את הטקסט כרגע. שום דבר לא השתנה. "
+        "אפשר לנסות שוב בעוד כמה דקות.",
+    },
+    "change_failed_bad": {
+        "en": "Couldn't understand this text reliably. Nothing was changed. "
+        "Try other words, or set it under Free study time.",
+        "he": "לא הצלחנו להבין את הטקסט הזה באופן אמין. שום דבר לא השתנה. "
+        "אפשר לנסח אחרת, או להגדיר ב״זמן פנוי ללימודים״.",
+    },
+    "change_understood": {
+        "en": "This is what was understood. Untick or correct what is wrong.",
+        "he": "זה מה שהובן. אפשר לבטל סימון או לתקן מה שלא נכון.",
+    },
+    "change_block": {"en": "No study on {days}", "he": "בלי לימודים ביום {days}"},
+    "change_block_range": {
+        "en": "No study from {first} to {last}",
+        "he": "בלי לימודים מיום {first} עד יום {last}",
+    },
+    "change_unblock": {
+        "en": "Free to study again on {days}",
+        "he": "שוב יש זמן ללימודים ביום {days}",
+    },
+    "change_unblock_range": {
+        "en": "Free to study again from {first} to {last}",
+        "he": "שוב יש זמן ללימודים מיום {first} עד יום {last}",
+    },
+    "change_hours": {
+        "en": "Every {day}: {new} instead of {old}",
+        "he": "בכל יום {day}: {new} במקום {old}",
+    },
+    "change_quote": {
+        "en": "From your words: “{quote}”",
+        "he": 'מהמילים שלך: "{quote}"',
+    },
+    "change_relative_date": {
+        "en": "The date was calculated from today, so it is worth checking.",
+        "he": "התאריך חושב לפי היום, כדאי לבדוק אותו.",
+    },
+    "change_assumed_year": {
+        "en": "Your text has no year, so it is worth checking the date.",
+        "he": "לא כתובה שנה, כדאי לבדוק את התאריך.",
+    },
+    "change_check_date": {"en": "Check the date.", "he": "כדאי לבדוק את התאריך."},
+    "change_check_time": {"en": "Check the time.", "he": "כדאי לבדוק את השעה."},
+    "change_check_hours": {
+        "en": "Check the number of hours.",
+        "he": "כדאי לבדוק את מספר השעות.",
+    },
+    "change_correct": {"en": "Correct", "he": "תיקון"},
+    "change_weekday": {"en": "Day of the week", "he": "יום בשבוע"},
+    "change_first": {"en": "First day", "he": "היום הראשון"},
+    "change_last": {"en": "Last day", "he": "היום האחרון"},
+    "change_bad_dates": {
+        "en": "The last day must be on or after the first, and within a year of it.",
+        "he": "היום האחרון צריך להיות אחרי היום הראשון או באותו יום, ועד שנה ממנו.",
+    },
+    "change_moved": {
+        "en": "Your free time was changed elsewhere in the meantime. Nothing was saved. "
+        "Check the changes again.",
+        "he": "הזמן הפנוי השתנה בינתיים במקום אחר. שום דבר לא נשמר. "
+        "כדאי לבדוק שוב את השינויים.",
+    },
+    "change_plan_stays": {
+        "en": "Your study plan stays as it is until you update it.",
+        "he": "תוכנית הלימוד לא תשתנה עד שיתבקש עדכון שלה.",
+    },
+    "change_save_none": {"en": "Nothing is ticked", "he": "לא סומן שום שינוי"},
+    "change_save_same": {
+        "en": "Your free time is already like this",
+        "he": "הזמן הפנוי כבר מוגדר כך",
+    },
+    "change_save_one": {"en": "Save the change", "he": "שמירת השינוי"},
+    "change_save_many": {"en": "Save {n} changes", "he": "שמירת {n} שינויים"},
+    "change_reword": {"en": "Change the wording", "he": "ניסוח אחר"},
+    "change_saved_plan": {
+        "en": "Saved your free study time. Your study plan has not changed yet.",
+        "he": "הזמן הפנוי נשמר. תוכנית הלימוד עוד לא השתנתה.",
+    },
     "build_plan": {"en": "Create study plan", "he": "יצירת תוכנית לימוד"},
     "rebuild_plan": {"en": "Update study plan", "he": "עדכון תוכנית הלימוד"},
     "plan_building": {
