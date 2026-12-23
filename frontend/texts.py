@@ -33,6 +33,7 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "log_out": {"en": "Log out", "he": "התנתקות"},
     "language": {"en": "Language", "he": "שפה"},
+    "account": {"en": "Account", "he": "חשבון"},
     # ---- The app ----
     "view": {"en": "View", "he": "תצוגה"},
     "view_course": {"en": "By course", "he": "לפי קורס"},

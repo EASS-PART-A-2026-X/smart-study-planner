@@ -99,7 +99,7 @@ def today_row(
         else:
             if st.button(
                 t("log_time"), key=f"today-log-{tid}", type="tertiary",
-                help=t("log_time_help"),
+                icon=":material/more_time:", help=t("log_time_help"),
             ):  # fmt: skip
                 left = round(planned * 60) - studied
                 dialogs.open_dialog("log-time", task_id=tid, minutes=left)

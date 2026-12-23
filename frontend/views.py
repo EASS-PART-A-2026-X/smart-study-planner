@@ -162,14 +162,13 @@ def calendar_button(tasks: list[api.Task]) -> None:
     """Quiet, above the list, and only when there is something to export."""
     if not calendar_view.upcoming(tasks):
         return
-    with st.container(horizontal=True, horizontal_alignment="right"):
-        if st.button(
-            t("cal_open"),
-            key="cal-open",
-            type="tertiary",
-            icon=":material/calendar_add_on:",
-        ):
-            dialogs.open_dialog("calendar")
+    if st.button(
+        t("cal_open"),
+        key="cal-open",
+        type="tertiary",
+        icon=":material/calendar_add_on:",
+    ):
+        dialogs.open_dialog("calendar")
 
 
 def urgency_view(
@@ -183,7 +182,6 @@ def urgency_view(
         st.info(t("welcome"))
     elif not tasks:
         st.info(t("no_tasks"))
-    calendar_button(tasks)
     task_list(tasks, colors, today, timer_on)
 
 
@@ -225,7 +223,6 @@ def course_card(
 def course_grid(
     groups: list[api.CourseTasks], colors: dict[int, str], today: date, timer_on: bool
 ) -> None:
-    calendar_button([task for group in groups for task in group["tasks"]])
     cards: list[api.CourseTasks | None] = [*groups, None]  # None is the "+" card
     for start in range(0, len(cards), CARDS_PER_ROW):
         columns = st.columns(CARDS_PER_ROW)
