@@ -518,7 +518,44 @@ There is no fallback here: without the model nothing can be read, so the answer 
 
 Settings go in a git-ignored `.env` at the repository root (`.env.example` lists them), used with `uv run --env-file ../.env fastapi dev --port 8001`. Only OpenAI-compatible providers are installed (`pydantic-ai-slim[openai]`), which includes Ollama.
 
-`tests/test_agent.py` covers every rule and failure with `FunctionModel`, a scripted fake, and `tests/conftest.py` makes any real model call raise. These tests prove the wiring and the rules. They say nothing about the quality of a real model's plans: that is what the evaluation dataset will measure.
+`tests/test_agent.py` covers every rule and failure with `FunctionModel`, a scripted fake, and `tests/conftest.py` makes any real model call raise. These tests prove the wiring and the rules. They say nothing about how good a real model's answers are: that is what the evaluation below measures.
+
+### Evaluation
+
+`ai-service/evals/cases.yaml` holds 15 synthetic cases in Hebrew and English, each with its expected answer: nine texts to import, four changes of the free time, and two notes for the weekly plan. Among them are a lecture transcript with one buried announcement, a text with nothing to find, a moved deadline, and three prompt injections.
+
+Each case goes through the route the backend calls, so what is scored is what the user would get: after the code's checks, the retries and the computed dates. The checks in `evals/evaluators.py` are plain code, with no model judging another: *Nothing invented*, for example, is the share of the answer that was really asked for.
+
+```bash
+cd ai-service
+uv run python -m evals.run_evals --all                          # offline baseline: no key, no network
+uv run --env-file ../.env python -m evals.run_evals --all --save  # the model in .env
+```
+
+Three things answer these cases, and only the last one measures AI:
+
+| Who answers | What the result means | State |
+|---|---|---|
+| Offline baseline: a few word searches (`evals/baseline.py`) | the score a real model has to beat | measured, below |
+| Scripted answers, known in advance (`tests/test_evals.py`) | the cases can be solved within the service's rules, and each check notices its own kind of mistake. It gets 15 of 15 by design, which says nothing about a model | runs in CI |
+| A real model | how good the AI features are | **not measured yet**: it needs a provider's key |
+
+**Baseline, 2026-12-23** (no model; every case in `evals/results/`). *Fully right* counts the cases where every check is 100%.
+
+| Use | Fully right | Answered | Found | Nothing invented | Dates right | Details right | Says what is missing | Note followed | Requests / tokens per case |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| All | 3 of 15 | 100% | 82% | 53% | 33% | 38% | 67% | 50% | – |
+| Import | 1 of 9 | 100% | 100% | 65% | 33% | 38% | – | – | – |
+| Change | 1 of 4 | 100% | 33% | 25% | – | – | 67% | – | – |
+| Plan | 1 of 2 | 100% | – | – | – | – | – | 50% | – |
+
+*Answered* is a control-flow check: an answer came back and passed the service's rules. The others measure whether it is right. What they leave out, for each use:
+
+- **Import:** PDF files, and texts long enough to be shortened, are not in the cases.
+- **Change:** four short sentences only; none of them frees a blocked date.
+- **Plan:** two notes. The rules on hours and due dates are enforced by code whoever answers, so only following the note is scored. The baseline ignores the note and is right in one case by chance.
+
+Fifteen cases can compare models on this task; they are not a general ranking. Three of them are held out: leave out `--all` while changing a prompt, and add it to check the final version. `--repeat 3` asks everything three times, since a model does not always give the same answer.
 
 ## Project layout
 
@@ -571,6 +608,7 @@ ai-service/
     reader.py      the agent that reads tasks out of text, and the checks on its answers
     changes.py     the agent that turns a sentence into changes of the free time
     dates.py       computes dates such as "next Sunday" from the day of the text
+  evals/           evaluation cases, their checks, the offline baseline, dated results
   tests/           pytest tests, including randomized checks of the rules
   Dockerfile
 ```
