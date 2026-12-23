@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta
+from threading import BoundedSemaphore
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -24,18 +25,28 @@ TOKEN_LIFETIME = timedelta(days=14)
 
 # scrypt is deliberately slow and memory-hungry, so guessing passwords is expensive.
 SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+# Each hash holds 16 MB while it runs, so only a few run at once: 20 logins at the
+# same moment got a server with 512 MB killed. The Dockerfile's MALLOC_ARENA_MAX is
+# the other half of the fix.
+HASHES_AT_ONCE = 4
+_hashing = BoundedSemaphore(HASHES_AT_ONCE)
+
+
+def _scrypt(password: str, salt: bytes) -> bytes:
+    with _hashing:
+        return hashlib.scrypt(password.encode(), salt=salt, **SCRYPT)
 
 
 def hash_password(password: str) -> str:
     """A random salt makes equal passwords hash differently; store "salt$hash"."""
     salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT)
+    digest = _scrypt(password, salt)
     return f"{salt.hex()}${digest.hex()}"
 
 
 def check_password(password: str, stored: str) -> bool:
     salt, digest = stored.split("$")
-    attempt = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), **SCRYPT)
+    attempt = _scrypt(password, bytes.fromhex(salt))
     return hmac.compare_digest(attempt.hex(), digest)  # takes the same time either way
 
 
