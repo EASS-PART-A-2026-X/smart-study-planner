@@ -386,6 +386,8 @@ uv run ruff check .
 
 `e2e/test_change.py` changes the free time in words, in both languages and at a phone's width. `e2e/private_stack.py` starts a frontend and a backend with an empty temporary database for it, and a small server in place of the AI service, because the test model understands nothing. So it also runs alone, with nothing started: `uv run pytest e2e/test_change.py --browser-channel chrome`. How well a real model understands a text is not covered.
 
+`e2e/test_phone.py` opens every screen and window at 360, 390 and 430 px, in both languages, and fails when something is cut, scrolls sideways or has a main button under 44 px. It uses Chromium at a phone's size: Safari and a real phone are not covered.
+
 Start the backend and the frontend as above, then from `frontend/`:
 
 ```bash
@@ -585,6 +587,7 @@ backend/
 frontend/
   main.py          what `streamlit run` starts: the page and the login cookie's route
   streamlit_app.py the page itself: loads data, picks a screen
+  phone.py         the layout below 640 px: CSS only, over the same widgets
   remember.py      staying logged in after a refresh: one-time tickets and the cookie
   calendar_view.py choosing what to export, and downloading the .ics file
   account.py       landing screen, log in, sign up, log out

@@ -9,6 +9,7 @@ import account
 import api
 import dialogs
 import import_view
+import phone
 import plan_view
 import remember
 import today_view
@@ -150,6 +151,8 @@ if not account.is_logged_in():
           }
           @media (max-width: 600px) {
             .wordmark.hero { font-size: 1.7rem; letter-spacing: .18em; }
+            [data-variant="segmented_control"],
+            [data-testid="stTextInput"] button { min-height: 44px; }
           }
           .tagline { font-size: 0.96rem; }
           [data-testid="stWidgetLabel"] p { font-size: 0.88rem; }
@@ -185,6 +188,7 @@ with user_col, st.container(horizontal=True, vertical_alignment="center", gap="m
         account.log_out()
 with switch_col, st.container(horizontal=True, horizontal_alignment="right"):
     account.language_switch()
+    account.menu()
 
 st.html(
     """
@@ -255,10 +259,13 @@ st.html(
       [class*="-row-"] summary > span, [class*="-row-"] summary [data-testid="stMarkdownContainer"] {
         width: 100%; }
     </style>
-    <div class="wordmark">Smart Study Planner</div><div class="gold-rule"></div>
     """
 )
-st.html(f"<style>{color_css()}</style>")
+st.html(f"<style>{color_css()}</style>" + phone.STYLE)
+with st.container(key="brand"):
+    st.html(
+        '<div class="wordmark">Smart Study Planner</div><div class="gold-rule"></div>'
+    )
 
 PAGES = {"tasks": "page_tasks", "plan": "page_plan"}
 VIEWS = {"course": "view_course", "urgency": "view_urgency"}
@@ -332,6 +339,7 @@ with st.container(
             t("add_task"), key="add-task", type="primary", icon=":material/add:"
         ):
             dialogs.open_dialog("add-task")
+    views.calendar_button(tasks)
 
 if view == "course":
     views.course_grid(groups, colors, today, timer_on=running is not None)

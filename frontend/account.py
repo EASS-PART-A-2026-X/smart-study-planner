@@ -1,8 +1,11 @@
 """Who is using the app: the landing screen, log in, sign up, log out, and language."""
 
+import html
+
 import streamlit as st
 
 import api
+import phone
 import remember
 from texts import LANGUAGES, error_message, is_rtl, language, t
 
@@ -92,6 +95,20 @@ def language_switch(where=st) -> None:
         on_change=_language_changed,
         label_visibility="collapsed",
     )
+
+
+def menu() -> None:
+    """The email and Log out behind one button, for a phone (see phone.py)."""
+    st.html(phone.initial(st.session_state["email"]))
+    with (
+        st.container(key="account-menu"),
+        st.popover(t("account"), width="content"),
+    ):
+        st.html(f'<p class="user-email">{html.escape(st.session_state["email"])}</p>')
+        if st.button(
+            t("log_out"), key="menu-log-out", type="tertiary", icon=":material/logout:"
+        ):
+            log_out()
 
 
 def _form(signing_up: bool) -> None:

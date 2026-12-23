@@ -14,6 +14,7 @@ import pytest
 import respx
 from streamlit.testing.v1 import AppTest
 
+import phone
 from api import BACKEND_URL
 
 APP = "../streamlit_app.py"  # resolved relative to this test file
@@ -391,6 +392,22 @@ def test_log_out_keeps_the_language(backend):
     at.button(key="log-out").click().run()
     assert "token" not in at.session_state
     assert [b.label for b in at.button] == ["התחברות", "הרשמה"]
+
+
+@pytest.mark.parametrize(
+    "email, letter",
+    [("dana@example.com", "D"), ("7up@example.com", "7"), ('"x"@a.b', "@")],
+)
+def test_the_account_button_shows_only_a_safe_letter(email, letter):
+    assert f'content: "{letter}" / ""' in phone.initial(email)
+
+
+def test_the_phone_account_menu_logs_out(backend):
+    out = backend.post("/auth/logout").mock(return_value=httpx.Response(204))
+    at = logged_in(backend, [AUTOMATA])
+    at.button(key="menu-log-out").click().run()
+    assert out.called
+    assert "token" not in at.session_state
 
 
 def test_language_picked_before_logging_in_wins_and_is_saved(backend):
