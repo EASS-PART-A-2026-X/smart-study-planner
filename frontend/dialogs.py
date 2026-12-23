@@ -6,6 +6,7 @@ import streamlit as st
 
 import account
 import api
+import calendar_view
 from labels import STATUSES, TYPES, plain, status_name, type_name
 from texts import day_label, error_message, study_time, t
 
@@ -389,6 +390,8 @@ def show_open(
                 dialog.get("course_id"),
                 width="medium",
             )
+        case "calendar":
+            open_as("dlg_calendar", calendar_view.window, tasks)
         case "add-course":
             open_as("dlg_new_course", add_course)
         case "stop-timer":
