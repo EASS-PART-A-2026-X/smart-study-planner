@@ -1,6 +1,6 @@
 """Backend -> AI service client: explicit timeouts, typed errors, bounded retries.
 
-Routes see one method per AI task and two errors; they never see httpx.
+Routes see one method per AI task and three errors; they never see httpx.
 """
 
 import os
@@ -48,6 +48,10 @@ class AIServiceUnavailable(Exception):
 
 class AIServiceBadOutput(Exception):
     """The AI service answered, but not with something the backend can accept."""
+
+
+class AINotConfigured(Exception):
+    """The AI service works, but has no model to ask. Trying again cannot help."""
 
 
 def _is_transient(exc: BaseException) -> bool:
@@ -123,12 +127,16 @@ class AIClient:
 
 @contextmanager
 def ai_errors() -> Iterator[None]:
-    """The two failures as the HTTP answers every AI route gives."""
+    """The failures as the HTTP answers every AI route gives."""
     try:
         yield
     except AIServiceUnavailable as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI service unavailable"
+        ) from exc
+    except AINotConfigured as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI is not set up"
         ) from exc
     except AIServiceBadOutput as exc:
         raise HTTPException(
@@ -141,6 +149,8 @@ def check_model_answered(reason: FallbackReason | None) -> None:
     if there were nothing to find, so it is reported as a failure."""
     if reason == FallbackReason.INVALID_OUTPUT:
         raise AIServiceBadOutput("the model gave no valid answer")
+    if reason == FallbackReason.NOT_CONFIGURED:
+        raise AINotConfigured
     if reason is not None:
         raise AIServiceUnavailable(f"the model did not answer: {reason.value}")
 

@@ -5,8 +5,8 @@ import logging
 import pytest
 from pydantic_ai import ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
-from pydantic_ai.models.test import TestModel
 
+from app.agent import NoModel
 from app.changes import change_agent
 from tests.test_agent import always, reply_with
 
@@ -138,7 +138,7 @@ def test_failures_are_reported_and_change_nothing(client):
 
     for model, reason in [
         (FunctionModel(fail), "provider_error"),
-        (TestModel(), "invalid_output"),  # the default model
+        (NoModel(), "not_configured"),  # AI_MODEL=test
         (always(answer(SICK | {"quote": "invented"})), "invalid_output"),
     ]:
         result = suggest(client, model)

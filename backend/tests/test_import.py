@@ -187,8 +187,22 @@ def test_a_model_that_failed_is_an_error_not_an_empty_list(
 def test_an_ai_service_that_is_down_is_503(client, fake_ai):  # noqa: F811
     calls = fake_ai(refuse)
 
-    assert preview(client).status_code == 503
+    response = preview(client)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "AI service unavailable"}
     assert len(calls) == 3
+
+
+def test_no_model_has_its_own_answer_and_is_not_tried_again(client, fake_ai):  # noqa: F811
+    calls = fake_ai(finds(failure_reason="not_configured"))
+
+    response = preview(client)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "AI is not set up"}  # and nothing more
+    assert len(calls) == 1
+    assert client.get("/tasks").json() == []
 
 
 def test_a_long_text_says_it_was_partly_read(client, fake_ai):  # noqa: F811

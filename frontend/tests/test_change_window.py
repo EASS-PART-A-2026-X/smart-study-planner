@@ -266,7 +266,7 @@ def test_a_text_without_a_change_is_explained(
     [
         pytest.param(
             httpx.Response(503, json={"detail": "AI service unavailable"}),
-            "Couldn't read your text right now. Nothing was changed.",
+            "Reading texts isn't working right now. The problem is not in your text,",
             "The AI service did not answer (503).",
             id="ai-down-503",
         ),
@@ -278,7 +278,7 @@ def test_a_text_without_a_change_is_explained(
         ),
         pytest.param(
             httpx.ReadTimeout("slow"),
-            "Couldn't read your text right now. Nothing was changed.",
+            "Reading texts isn't working right now. The problem is not in your text,",
             "The server did not answer in time.",
             id="too-slow",
         ),
@@ -292,6 +292,21 @@ def test_a_failure_keeps_the_text(backend, answer, words, technical):  # noqa: F
 
     assert at.error[0].value.startswith(words)
     assert technical in captions(at)
+    assert at.text_area(key="change-text").value == TEXT
+    assert not saved.called
+
+
+def test_without_a_model_the_text_is_kept_and_not_blamed(backend):  # noqa: F811
+    backend.post("/constraints/suggest").mock(
+        return_value=httpx.Response(503, json={"detail": "AI is not set up"})
+    )
+    saved = saves(backend)
+
+    at = read(backend)
+
+    assert at.info[0].value.startswith("This feature isn't available here yet.")
+    assert not at.error
+    assert "Technical details" not in [e.label for e in at.expander]
     assert at.text_area(key="change-text").value == TEXT
     assert not saved.called
 

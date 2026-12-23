@@ -8,6 +8,8 @@ from pydantic_ai import ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
+from app.agent import NoModel
+from app.changes import change_agent
 from app.reader import parts_to_read, plain, reader_agent
 from tests.test_agent import always, reply_with
 
@@ -137,10 +139,21 @@ def test_a_model_that_keeps_inventing_gives_no_items(client):
     assert answer["failure_reason"] == "invalid_output"
 
 
-def test_the_default_test_model_finds_nothing_it_could_invent(client):
-    answer = extract(client, TestModel())
+@pytest.mark.parametrize("model", [NoModel(), "openai:some-model"], ids=str)
+def test_no_model_is_not_blamed_on_the_text(client, model, monkeypatch):
+    # The two real cases: AI_MODEL=test, and a hosted model with no key.
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(reader_agent, "model", model)  # as AI_MODEL sets it
+    body = {"text": TEXT, "written_on": "2026-12-23", "courses": [], "tasks": []}
 
-    assert (answer["items"], answer["failure_reason"]) == ([], "invalid_output")
+    answer = client.post("/extract", json=body).json()
+
+    assert (answer["items"], answer["failure_reason"]) == ([], "not_configured")
+
+
+def test_by_default_there_is_no_model_to_read_with():
+    assert isinstance(reader_agent.model, NoModel)
+    assert isinstance(change_agent.model, NoModel)
 
 
 def test_a_provider_failure_is_not_an_empty_list(client):

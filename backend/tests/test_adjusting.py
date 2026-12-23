@@ -127,13 +127,21 @@ def test_a_bad_answer_is_502(user, fake_ai, change):  # noqa: F811
 
 
 def test_failures_are_errors_not_empty_proposals(user, fake_ai):  # noqa: F811
-    for handler, status in [
-        (refuse, 503),
-        (proposes(failure_reason="timeout"), 503),
-        (proposes(failure_reason="invalid_output"), 502),
+    before = user.get("/constraints").json()
+    for handler, status, detail in [
+        (refuse, 503, "AI service unavailable"),
+        (proposes(failure_reason="timeout"), 503, "AI service unavailable"),
+        (proposes(failure_reason="not_configured"), 503, "AI is not set up"),
+        (
+            proposes(failure_reason="invalid_output"),
+            502,
+            "AI service returned invalid output",
+        ),
     ]:
         fake_ai(handler)
-        assert suggest(user).status_code == status
+        response = suggest(user)
+        assert (response.status_code, response.json()) == (status, {"detail": detail})
+    assert user.get("/constraints").json() == before
 
 
 def test_it_needs_a_login_saved_hours_and_a_text(client, anon, fake_ai):  # noqa: F811

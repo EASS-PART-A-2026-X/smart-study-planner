@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from pydantic_ai import (
     Agent,
     ModelAPIError,
+    ModelHTTPError,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
     UsageLimits,
@@ -48,6 +49,9 @@ logger = logging.getLogger("ai-service")
 # A wall-clock cap on the model; a local model may need more than the default.
 MODEL_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "25"))
 
+# The provider refused the key, or does not have the model.
+SETUP_ERRORS = {401, 403, 404}
+
 app = FastAPI(title="Smart Study Planner AI service")
 
 
@@ -73,7 +77,11 @@ async def ask(
         return failed(FallbackReason.BUDGET_EXCEEDED)
     except UnexpectedModelBehavior:  # still invalid after the agent's retries
         return failed(FallbackReason.INVALID_OUTPUT)
-    except ModelAPIError, UserError:  # no answer, or a missing key or model
+    except UserError, ImportError:  # no key, an unknown model, a missing package
+        return failed(FallbackReason.NOT_CONFIGURED)
+    except ModelAPIError as exc:  # no answer, or an error from the provider
+        if isinstance(exc, ModelHTTPError) and exc.status_code in SETUP_ERRORS:
+            return failed(FallbackReason.NOT_CONFIGURED)
         return failed(FallbackReason.PROVIDER_ERROR)
     except TimeoutError:
         return failed(FallbackReason.TIMEOUT)
