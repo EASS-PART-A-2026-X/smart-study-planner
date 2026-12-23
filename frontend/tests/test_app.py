@@ -213,7 +213,7 @@ def test_backend_down_shows_the_next_step_not_a_traceback(backend):
     at.session_state["email"] = "student@example.com"
     at.run()
     assert not at.exception
-    assert "Cannot reach the backend" in at.error[0].value
+    assert "Cannot reach the server" in at.error[0].value
     assert len(at.expander) == 0  # st.stop(): the rest of the page is not drawn
 
 

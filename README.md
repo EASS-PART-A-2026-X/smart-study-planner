@@ -19,7 +19,7 @@ With [Docker Desktop](https://docs.docker.com/get-started/get-docker/) running, 
 docker compose up --build --wait
 ```
 
-Open http://localhost:8501 and log in to the [demo account](#demo-account), or sign up. More in [Docker Compose](#docker-compose).
+Open http://localhost:8501 and log in to the [demo account](#demo-account), or sign up. More in the [runbook](#runbook) and in [Docker Compose](#docker-compose).
 
 ### Without Docker
 
@@ -75,6 +75,107 @@ python scripts/check_stack.py
 ```
 
 needs only Python and Docker. With a throwaway account it checks that a plan is built through all the services, replaces every container and checks that the plan is still there, then stops the AI service and checks that a new plan answers `503` while the saved plan and the tasks keep working. It never deletes the volume. CI runs it on every pull request, followed by the [browser test](#end-to-end-test-in-a-real-browser).
+
+## Runbook
+
+Every command here was run on 2026-12-23 on a clean clone, on Windows 11 with Docker Desktop, except the real-model run.
+
+### Set up and run
+
+Needs Docker Desktop, and free ports 8000 and 8501. No key and no settings file.
+
+```bash
+git clone https://github.com/EASS-PART-A-2026-X/smart-study-planner.git
+cd smart-study-planner
+docker compose up --build --wait
+```
+
+Open http://localhost:8501 and log in to the [demo account](#demo-account). The API documentation is at http://localhost:8000/docs. Settings are optional and listed in `.env.example`.
+
+### Test
+
+| What | Command |
+|---|---|
+| each service, with no key and no network | `uv run pytest` in `backend/`, `frontend/` and `ai-service/` |
+| the running stack: persistence, and a stopped AI service | `python scripts/check_stack.py` |
+| the product in a browser | see [End-to-end test](#end-to-end-test-in-a-real-browser) |
+
+### Restart, reset, back up, restore, roll back
+
+The data is one SQLite file, `/app/data/app.db`, in the volume `planner-data`. Only the backend opens it.
+
+| To | Run | What happens to the data |
+|---|---|---|
+| restart | `docker compose down`, then `docker compose up --wait` | kept |
+| reset | `docker compose down --volumes`, then `docker compose up --wait` | **deleted for good**; the demo account is created again |
+| roll back the code | `git switch --detach <tag>`, then `docker compose up --build --wait` | kept as it is: older code does not bring older data back |
+
+**Back up.** The backend is stopped first, so that nothing is written during the copy:
+
+```bash
+docker compose stop backend
+docker compose cp backend:/app/data/app.db backup.db
+docker compose up --wait
+```
+
+`backup.db` holds every account, so keep it private. Git ignores it.
+
+**Restore.** This replaces all the current data with the backup:
+
+```bash
+docker compose stop backend
+docker compose cp backup.db backend:/app/data/app.db
+docker compose run --rm --no-deps --user root backend chown appuser data/app.db
+docker compose up --wait
+```
+
+Without the `chown` line the file belongs to root, the backend can only read it, and logging in answers `500`.
+
+### When something fails
+
+| What failed | Status | What the user sees | Who tries again |
+|---|---|---|---|
+| The AI service is stopped or too slow | 503 | `Couldn't create a new plan right now. Your previous plan is kept. Try again in a few minutes.` | the backend, 3 tries in all |
+| The AI service's answer breaks the contract | 502 | `Couldn't use the new plan. Your previous plan is kept.` | nobody: the same answer would come back |
+| The model is slow, over its budget, unreachable, or breaks the rules | 200 | a plan made by code; its details say `The plan was calculated by the planning rules, because ...` | the agent, at most twice, only for a broken rule |
+| The model finds nothing reliable in a text to import | 502 | `Couldn't find reliable details in this text. Nothing was saved. Try a shorter part of it, or add the tasks by hand.` | the agent, as above |
+| The backend is stopped | none | `Cannot reach the server. Check that it is running, then try again.` | nobody: the next click tries again |
+| The login has expired | 401 | `Your session has ended. Please log in again.` | nobody |
+| Invalid input | 422 | `Please fix: ...`, with the field and the reason | nobody |
+
+A timeout does not prove that the work stopped: a model may still be answering after the service gave up on it. Trying again is safe, because the AI service stores nothing and the backend saves only the answer it accepts.
+
+**Drill 1, the AI service.** Log in to the demo account, then:
+
+```bash
+docker compose stop ai-service
+```
+
+Open **Weekly study plan** and ask for a new plan. After about 15 seconds the message above appears and the saved plan stays. Tasks still work. Bring it back with `docker compose up --wait` and ask again.
+
+**Drill 2, the backend.** `docker compose stop backend`, then click anything. After `docker compose up --wait` the next click loads the data, still logged in.
+
+### Run with a real model (optional)
+
+Without this, `AI_MODEL=test`: plans are made by the planning rules, and importing a text or describing a change finds nothing, because the test model understands nothing.
+
+1. Copy `.env.example` to `.env`. Set `AI_MODEL`, for example `openai:<model-id>`, and uncomment that provider's key. Never commit the file: Git ignores it.
+2. Run `docker compose up --wait`.
+3. Build a plan. Its details say whether the model made it or the rules did, and why.
+
+One plan uses at most 5 requests and 20,000 tokens, and stops after 25 seconds (`AI_TIMEOUT_SECONDS`). The model is sent the titles, courses, dates, note and pasted text, so use made-up data with a provider that may keep it. No real model has been measured with this product yet.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Bind for 127.0.0.1:8000 failed: port is already allocated` | another copy is running, with or without Docker | stop it, then start again |
+| `demo-data` shows `Exited (0)` | it runs once and ends | nothing to fix |
+| The code changed, the page did not | the old image is still used | `docker compose up --build --wait` |
+| Logging in answers `500` after a restore; the log says `attempt to write a readonly database` | the restored file belongs to root | run the `chown` line above |
+| Import and "Describe a change" never find anything | `AI_MODEL` is `test` | that is expected; see the real-model run |
+| Every plan says it was made by the rules, because `the AI model could not be reached` | a wrong model name, or a missing or wrong key | check `.env`, then `docker compose up --wait` |
+| Anything else | | `docker compose ps -a`, then `docker compose logs <service>` |
 
 ## Accounts
 
@@ -404,7 +505,7 @@ Checked by hand in a browser against the running stack:
 
 | Action | What the user sees |
 |---|---|
-| Stop the backend, then click anything | `Cannot reach the backend at http://127.0.0.1:8000. Start it (uv run fastapi dev in backend/), then try again.` No traceback; after the backend starts again, the next click loads the data and the user stays logged in |
+| Stop the backend, then click anything | `Cannot reach the server. Check that it is running, then try again.` No traceback; after the backend starts again, the next click loads the data and the user stays logged in |
 | Sign up with `not-an-email` and a 5-character password | `Please fix: email: value is not a valid email address: ...; password: String should have at least 8 characters` |
 | Add a task with an empty title | The Title field is marked as required, and nothing is sent |
 | Log in with a wrong password | `Wrong email or password` |
@@ -577,5 +678,5 @@ ai-service/
 
 ## AI-use note
 
-Development was assisted by Claude (Claude Code). It drafted the project setup, models, routes, tests, Dockerfile, the Streamlit frontend and this README from my specifications.
+Development was assisted by Claude (Claude Code). It drafted the project setup, models, routes, tests, Dockerfiles, the Streamlit frontend, the AI service, Docker Compose, CI and this README from my specifications.
 I reviewed each change, ran the test suite (`uv run pytest`) and checked the API manually against a running server, including invalid input, missing records and persistence across restarts.
