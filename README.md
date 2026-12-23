@@ -3,7 +3,9 @@
 One place for a student to collect every exam, assignment and project across all courses:
 what is due, when, how long it will take, and where the work lives.
 Tasks can be viewed in one list by urgency, or grouped by course.
-A later version adds an AI assistant that suggests a study plan from the student's workload and deadlines.
+From the student's own free hours and due dates it builds a weekly study plan: an AI model may arrange the week, and code checks every plan before it is saved.
+
+**How it works, in one sentence:** after a student adds a task and asks for a plan, study time for it appears in the week, never beyond their free hours and never on the due day; afterwards the task and the plan are still there, also after a restart.
 
 The repository holds three services:
 
@@ -673,6 +675,7 @@ Fifteen cases can compare models on this task; they are not a general ranking. T
 
 ```
 docker-compose.yml  the three services, the demo data and the data volume
+docs/               EX3 evidence, and the demo and recording script
 scripts/check_stack.py  checks the running stack: a plan, persistence, a stopped AI service
 backend/
   app/
@@ -725,6 +728,21 @@ ai-service/
   tests/           pytest tests, including randomized checks of the rules
   Dockerfile
 ```
+
+## Course evidence
+
+[EX3 evidence](docs/evidence.md) maps every course requirement to where it can be checked, and says what is still missing. [Demo script](docs/demo-script.md) is the English script for the live demo and the recording. The recording itself does not exist yet; its link will be here.
+
+### Open-source contributions
+
+Two of the three required pull requests are merged. All details were checked on GitHub on 2026-12-23.
+
+| Student | Repository | License | Stars | Pull request | Contribution | On the main branch |
+|---|---|---|---|---|---|---|
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [psf/black](https://github.com/psf/black) | [MIT](https://github.com/psf/black/blob/main/LICENSE) | 42,348 on 2026-12-23 | [#5735](https://github.com/psf/black/pull/5735) | Black's preview style splits a long standalone `and` / `or` expression across lines | merged into `main` on 2026-12-01 as [`0fceb03`](https://github.com/psf/black/commit/0fceb03a36ee496005aa82c6cef8b49c493e30b0) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | [MIT](https://github.com/pytest-dev/pytest/blob/main/LICENSE) | 15,015 on 2026-12-23 | [#15707](https://github.com/pytest-dev/pytest/pull/15707) | A traceback shows the source line, not `???`, when an exception is raised in a later `case` of a `match` statement | merged into `main` on 2026-12-22 as [`10089dd`](https://github.com/pytest-dev/pytest/commit/10089ddf7e3740427806acb64074af96203d463c) |
+
+To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` prints `ahead` when `main` contains the commit.
 
 ## AI-use note
 
