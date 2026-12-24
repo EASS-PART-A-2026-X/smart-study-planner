@@ -60,6 +60,7 @@ def test_a_task_outlives_the_session_and_can_be_deleted(page: Page):
     widget(page, "log-out").get_by_role("button").click()
     expect(page.get_by_text("You have logged out.")).to_be_visible()
     log_in(page)
+    expect(widget(page, "new-course")).to_be_visible()  # still by course
     task = page.locator("summary").get_by_text(title, exact=True)
     expect(task).to_be_visible()
 
@@ -86,7 +87,7 @@ def test_a_task_outlives_the_session_and_can_be_deleted(page: Page):
     expect(page.get_by_text("less than a minute")).to_be_visible()
     expect(clock).to_have_count(0)
 
-    page.get_by_role("button", name="Edit").click()
+    page.get_by_role("button", name="Edit", exact=True).click()
     page.get_by_role("button", name="Delete task").click()
     page.get_by_role("button", name="Yes, delete").click()
     expect(page.get_by_text(f"Deleted {title}.")).to_be_visible()
