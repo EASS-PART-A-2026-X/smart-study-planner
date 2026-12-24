@@ -1,7 +1,8 @@
 """Finding tasks: a search and two filters above the list, in both views.
 
 Everything is matched here, on the tasks the page has already loaded, so the order
-stays the backend's.
+stays the backend's. The view and the filters are saved to the account; the search
+text is not.
 """
 
 import unicodedata
@@ -9,6 +10,7 @@ from typing import NamedTuple
 
 import streamlit as st
 
+import account
 import api
 from labels import TYPES, plain, type_name
 from texts import t
@@ -54,8 +56,56 @@ class Wanted(NamedTuple):
 # it would send the old choice again. So a change from here also gives them new keys.
 
 
+def restore() -> None:
+    """Once per login: the view and the filters of the last visit."""
+    if "filters" not in st.session_state:
+        saved = account.backend().get_task_view()
+        st.session_state["last-view"] = saved["view"]
+        st.session_state["filters"] = {
+            "courses": saved["course_ids"],
+            "types": [kind for kind in saved["types"] if kind in TYPES],
+        }
+
+
+def save() -> None:
+    try:
+        account.backend().save_task_view(
+            {
+                "view": st.session_state["last-view"],
+                "course_ids": chosen()["courses"],
+                "types": chosen()["types"],
+            }
+        )
+    except api.BackendError:
+        pass  # this page still shows the choice; only the next login will not
+
+
+def view_switch(views: dict[str, str], options: list[str]) -> None:
+    """By course | By due date. `views` holds the name of each one's text."""
+
+    def changed() -> None:
+        # Clicking the selected option again clears it: keep the view.
+        if picked := st.session_state["view"]:
+            st.session_state["last-view"] = picked
+            save()
+        else:
+            st.session_state["view"] = st.session_state["last-view"]
+
+    # Not drawn on the plan's page, and Streamlit forgets it then.
+    st.session_state.setdefault("view", st.session_state["last-view"])
+    st.segmented_control(
+        t("view"),
+        options,
+        format_func=lambda code: t(views[code]),
+        key="view",
+        label_visibility="collapsed",
+        width="content",
+        on_change=changed,
+    )
+
+
 def chosen() -> dict[str, list]:
-    return st.session_state.setdefault("filters", {"courses": [], "types": []})
+    return st.session_state["filters"]
 
 
 def set_chosen(courses: list[int], types: list[str]) -> None:
@@ -66,6 +116,7 @@ def set_chosen(courses: list[int], types: list[str]) -> None:
 def clear() -> None:
     st.session_state[TEXT] = ""
     set_chosen([], [])
+    save()
 
 
 def _pills(name: str, label: str, options: list, in_words) -> None:
@@ -73,6 +124,7 @@ def _pills(name: str, label: str, options: list, in_words) -> None:
 
     def changed() -> None:
         chosen()[name] = list(st.session_state[key])
+        save()
 
     st.pills(
         label,

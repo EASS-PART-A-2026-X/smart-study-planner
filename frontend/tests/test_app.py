@@ -50,6 +50,9 @@ def backend():
     with respx.mock(base_url=BACKEND_URL, assert_all_called=False) as mock:
         # No plan and no study time, unless a test says otherwise.
         mock.get("/plan").mock(return_value=httpx.Response(404, json={"detail": ""}))
+        view = {"view": "urgency", "course_ids": [], "types": []}
+        mock.get("/task-view").mock(return_value=httpx.Response(200, json=view))
+        mock.put("/task-view").mock(return_value=httpx.Response(200, json=view))
         mock.get("/study/today").mock(return_value=httpx.Response(200, json=NOTHING))
         yield mock
 

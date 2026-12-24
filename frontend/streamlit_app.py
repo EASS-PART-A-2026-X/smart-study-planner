@@ -307,8 +307,10 @@ if page == "plan":
 backend = account.backend()
 try:
     with st.spinner(t("loading")):
+        finding.restore()
+        view = st.session_state["last-view"]
         courses = backend.list_courses()
-        if st.session_state.get("view") == "course":
+        if view == "course":
             groups = backend.list_tasks_by_course()
             tasks = [task for group in groups for task in group["tasks"]]
         else:
@@ -333,15 +335,7 @@ with st.container(
     horizontal_alignment="distribute",
     vertical_alignment="center",
 ):
-    view = st.segmented_control(
-        t("view"),
-        list(reversed(VIEWS)) if is_rtl() else list(VIEWS),
-        default="urgency",
-        format_func=lambda code: t(VIEWS[code]),
-        key="view",
-        label_visibility="collapsed",
-        width="content",
-    )
+    finding.view_switch(VIEWS, list(reversed(VIEWS)) if is_rtl() else list(VIEWS))
     with st.container(horizontal=True, width="content", gap="small"):
         if courses and st.button(
             t("import"), key="import-open", icon=":material/description:"

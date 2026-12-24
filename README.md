@@ -278,9 +278,11 @@ Sending a field that does not fit the task's type returns `422`.
 | `POST /constraints/suggest` | propose a change of them from `{"text"}`, such as "I'm sick on Wednesday"; saves nothing | 200 | 409 no constraints yet, 422, 502, 503 |
 | `POST /plan` | build a new study plan now, through the AI service, and save it | 200 | 409 no constraints yet, 502, 503 |
 | `GET /plan` | the saved plan, with `outdated` | 200 | 404 no plan yet |
+| `GET /task-view` | how the user last looked at the tasks: `view`, `course_ids` and `types` to show | 200 | |
+| `PUT /task-view` | replace it; a course that is gone or not theirs is left out | 200 | 422 |
 | `GET /calendar.ics` | upcoming exams and deadlines as a calendar file | 200 | 404 nothing to export, or an unknown task, 422 |
 
-All course, task, study, import, constraint, plan and calendar routes need a token and answer `401` without one.
+All other routes, except `/health`, sign-up and log-in, need a token and answer `401` without one.
 
 **Urgency:** open tasks first, nearest `due_at` first (an overdue open task comes first); done tasks and past exams last.
 Both list views accept `?include_done=false` to hide done tasks and past exams.
@@ -462,6 +464,8 @@ Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts unti
 **Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
 
 **Finding a task:** the search field above the list looks in titles and course names, in any language and any order of words, and ignores upper case and vowel points. **Filter** narrows by course and by type. They work together and in both views, the backend's order stays, and a search also shows completed items. While something is filtered, a line says how many are shown, and **Show everything** clears it all. Exporting to a calendar ignores the search and the filters.
+
+The chosen view and filters are saved to the account and return at the next login, also on another device. Nothing about them is stored in the browser, and the search text is not saved. If a course was deleted meanwhile, it leaves the filter.
 
 **Today**, the card on top of the tasks, shows what the weekly plan holds for today and how much was studied. **Start timer** measures study time; the clock ticks in the browser with CSS, so the page does not run again every second. The timer is optional: **Add study time** enters it by hand, and marking a task as done needs neither. A wrong entry can be deleted in the same dialog, and a timer left on for over 12 hours asks how long was really studied.
 
@@ -705,6 +709,7 @@ backend/
     study.py       the study timer: start, stop, today, sessions
     importing.py   suggested tasks from text or PDF, and saving the approved ones
     adjusting.py   a proposed change of the free time, from the user's own words
+    remembering.py  the last view and filters of the tasks
     pdf_text.py    the text of an uploaded PDF
     writes.py      creating and changing tasks, shared by the task routes and the import
     planning.py    constraints and plan routes; what is sent and when a plan is outdated

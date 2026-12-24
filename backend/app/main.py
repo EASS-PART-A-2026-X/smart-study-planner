@@ -10,6 +10,7 @@ from app import (
     db,
     importing,
     planning,
+    remembering,
     study,
 )
 from app.auth import CurrentUser
@@ -44,6 +45,7 @@ app.include_router(calendar_export.router)
 app.include_router(study.router)
 app.include_router(importing.router)
 app.include_router(adjusting.router)
+app.include_router(remembering.router)
 
 
 def save(session: Session, row: Course | Task):
@@ -114,6 +116,7 @@ def delete_course(course_id: int, session: db.SessionDep, user: CurrentUser) -> 
             status.HTTP_409_CONFLICT,
             detail="This course still has tasks. Delete them first.",
         )
+    remembering.forget_course(session, user, course_id)
     session.delete(course)
     session.commit()
 
