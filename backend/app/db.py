@@ -38,7 +38,11 @@ def create_db_and_tables() -> None:
 # would use a migration tool such as Alembic.)
 ADDED_COLUMNS = {
     "user": {"language": "VARCHAR NOT NULL DEFAULT 'en'"},
+    "task": {"calendar_id": "VARCHAR NOT NULL DEFAULT ''"},
 }
+# A task from before the column keeps the name it had in files already exported.
+# Also at every later start, since an older version of the app may have run meanwhile.
+FILL_IN = """UPDATE task SET calendar_id = 'task-' || id WHERE calendar_id = ''"""
 
 
 def add_missing_columns() -> None:
@@ -51,6 +55,7 @@ def add_missing_columns() -> None:
                     connection.execute(
                         text(f'ALTER TABLE "{table}" ADD COLUMN {name} {definition}')
                     )
+        connection.execute(text(FILL_IN))
 
 
 def get_session() -> Iterator[Session]:

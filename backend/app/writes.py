@@ -32,7 +32,7 @@ def new_task(session: Session, user: User, body: TaskCreate) -> Task:
 
 def change_task(session: Session, user: User, task: Task, body: TaskUpdate) -> Task:
     changes = body.model_dump(exclude_unset=True)
-    merged = task.model_dump(exclude={"id"}) | changes
+    merged = task.model_dump(exclude={"id", "calendar_id"}) | changes
     if merged["type"] == TaskType.EXAM and "status" not in changes:
         # A task becoming an exam drops its stored status: an exam's status comes
         # from its date. A status the client sent is kept, so validation rejects it.

@@ -1,6 +1,7 @@
 from datetime import datetime, tzinfo
 from enum import StrEnum
 from typing import Annotated
+from uuid import uuid4
 
 from pydantic import (
     AfterValidator,
@@ -139,6 +140,12 @@ class TaskBase(SQLModel):
 class Task(TaskBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     course: Course = Relationship()
+    # Names the task's event in a calendar file. Not made from the id: SQLite gives the
+    # id of a deleted last task to the next one, and a calendar would mix the two up.
+    # The empty default lets the version before this column keep working on a new database.
+    calendar_id: str = Field(
+        default_factory=lambda: uuid4().hex, sa_column_kwargs={"server_default": ""}
+    )
 
 
 class TaskCreate(TaskBase):

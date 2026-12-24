@@ -4,15 +4,17 @@ The file is a copy made at that moment; the calendar app does not follow later
 changes. Each event keeps the same UID, so an app can recognise it in a newer file.
 """
 
+import unicodedata
 from datetime import UTC, datetime, tzinfo
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from icalendar import Calendar, Event
+from sqlmodel import col, select
 
 from app import db
 from app.auth import CurrentUser
-from app.models import TaskPublic, TaskType
+from app.models import Task, TaskPublic, TaskType
 from app.queries import user_tasks
 
 # Homework is frequent and small, so it is left out unless asked for.
@@ -32,24 +34,34 @@ def to_utc(local: datetime, zone: tzinfo | None = None) -> datetime:
     return local.replace(tzinfo=zone).astimezone(UTC)
 
 
+def clean(text: str) -> str:
+    """Without invisible control characters, which text copied from a PDF may have and
+    a calendar file may not."""
+    return "".join(c for c in text if c in "\t\r\n" or unicodedata.category(c) != "Cc")
+
+
 def make_calendar(
-    tasks: list[TaskPublic], now: datetime, zone: tzinfo | None = None
+    tasks: list[TaskPublic],
+    names: dict[int, str],
+    now: datetime,
+    zone: tzinfo | None = None,
 ) -> bytes:
+    """`names` is each task's calendar_id. It is not part of the API's tasks."""
     calendar = Calendar()
     calendar.add("prodid", "-//Smart Study Planner//EN")
     calendar.add("version", "2.0")
     calendar.add("method", "PUBLISH")
     for task in tasks:
         event = Event()
-        event.add("uid", f"task-{task.id}@smart-study-planner")
+        event.add("uid", f"{names[task.id]}@smart-study-planner")
         event.add("dtstamp", to_utc(now, zone))
         # A moment with no end: the app does not know how long an exam takes.
         event.add("dtstart", to_utc(task.due_at, zone))
-        event.add("summary", f"{task.title} ({task.course.name})")
+        event.add("summary", clean(f"{task.title} ({task.course.name})"))
         if task.location:
-            event.add("location", task.location)
+            event.add("location", clean(task.location))
         if details := "\n".join(text for text in (task.link, task.notes) if text):
-            event.add("description", details)
+            event.add("description", clean(details))
         event.add("transp", "TRANSPARENT")  # a deadline does not make you busy
         calendar.add_component(event)
     return calendar.to_ical()
@@ -85,8 +97,10 @@ def export_calendar(
             status.HTTP_404_NOT_FOUND, detail="There is nothing upcoming to export."
         )
     tasks.sort(key=lambda task: (task.due_at, task.id))
+    ids = [task.id for task in tasks]
+    names = select(Task.id, Task.calendar_id).where(col(Task.id).in_(ids))
     return Response(
-        make_calendar(tasks, now),
+        make_calendar(tasks, dict(session.exec(names).all()), now),
         media_type="text/calendar",
         headers={"Content-Disposition": 'attachment; filename="study-planner.ics"'},
     )
