@@ -9,7 +9,6 @@ STYLE = """
   /* The account menu is for phones: a wide screen shows the email and Log out. */
   @media (min-width: 640.02px) {
     [data-testid="stLayoutWrapper"]:has(> .st-key-account-menu) { display: none; }
-    .st-key-cal-open { flex: 1 0 100%; }
     .st-key-cal-open .stButton { text-align: end; }
     .st-key-cal-open button { width: auto; }
     [class*="st-key-today-log-"] span:has(> [data-testid="stIconMaterial"]) {
@@ -30,7 +29,8 @@ STYLE = """
     /* Room for a finger: 44 px. */
     .stButton button, .stFormSubmitButton button, .stDownloadButton button,
     .stLinkButton a, [data-testid="stPopoverButton"],
-    [data-variant="segmented_control"], [data-testid="stExpander"] summary,
+    [data-variant="segmented_control"], [data-variant="pills"],
+    [data-testid="stExpander"] summary,
     [data-testid="stNumberInputStepDown"], [data-testid="stNumberInputStepUp"],
     [role="dialog"] > button[aria-label="Close"] { min-height: 44px; min-width: 44px; }
 
@@ -88,6 +88,7 @@ STYLE = """
 
     /* Today: a task and its two buttons on one row. */
     .st-key-today-card { padding: .7rem .6rem; margin: 0; }
+    .st-key-today-card > [data-testid="stLayoutWrapper"] > div { row-gap: 0; }
     [class*="-today-"][class*="st-key-c"] { flex-wrap: nowrap; gap: .3rem;
                                             padding: .35rem .5rem .35rem .7rem; }
     [class*="st-key-timer-start-"] button { width: 44px; padding: 0; }
@@ -95,13 +96,18 @@ STYLE = """
     /* Switch and the round "+" on one row, the two quieter actions under it. */
     .st-key-tasks-bar[data-testid] {
       display: grid; grid-template-columns: max-content auto 1fr 48px;
-      grid-template-areas: "view view view add" "import cal cal cal";
+      grid-template-areas: "view view view add" "import cal cal cal" "find find find find";
       column-gap: 1rem; row-gap: .2rem; }
-    .st-key-tasks-bar > [data-testid="stLayoutWrapper"],
-    .st-key-tasks-bar > [data-testid="stLayoutWrapper"] > div { display: contents; }
+    .st-key-tasks-bar > [data-testid="stLayoutWrapper"]:not(:has(> .st-key-find)),
+    .st-key-tasks-bar > [data-testid="stLayoutWrapper"] > div:not(.st-key-find) {
+      display: contents; }
+    [data-testid="stLayoutWrapper"]:has(> .st-key-find) { grid-area: find; }
     .st-key-view { grid-area: view; }
     .st-key-import-open { grid-area: import; }
     .st-key-cal-open { grid-area: cal; }
+    .st-key-find { flex-wrap: nowrap; }
+    .st-key-find > .st-key-find-text { flex: 1 1 0; min-width: 0; }
+    .st-key-find input { min-height: 44px; }
     .st-key-add-task { grid-area: add; }
     .st-key-add-task button { width: 48px; height: 48px; padding: 0; }
     .st-key-add-task [data-testid="stIconMaterial"] { font-size: 1.7rem; }

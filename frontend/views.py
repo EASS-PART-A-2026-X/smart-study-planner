@@ -8,6 +8,7 @@ import account
 import api
 import calendar_view
 import dialogs
+import finding
 import today_view
 from labels import (
     FINISHED,
@@ -128,8 +129,10 @@ def task_list(
     today: date,
     timer_on: bool,
     course_id: int | None = None,
+    searching: bool = False,
 ) -> None:
-    """Open tasks, then a line that unfolds the completed and past ones."""
+    """Open tasks, then a line that unfolds the completed and past ones. A search
+    shows those too: folded away, what it found would look missing."""
 
     def rows(some: list[api.Task]) -> None:
         for task in some:
@@ -139,6 +142,10 @@ def task_list(
     finished = [task for task in tasks if task["status"] in FINISHED]
     rows([task for task in tasks if task["status"] not in FINISHED])
     if not finished:
+        return
+    if searching:
+        st.caption(t("finished_count", n=len(finished)))
+        rows(finished)
         return
     if len(finished) == len(tasks):
         st.caption(t("nothing_open"))
@@ -177,18 +184,24 @@ def urgency_view(
     colors: dict[int, str],
     today: date,
     timer_on: bool,
+    searching: bool,
 ) -> None:
     if not courses:
         st.info(t("welcome"))
     elif not tasks:
         st.info(t("no_tasks"))
-    task_list(tasks, colors, today, timer_on)
+    task_list(tasks, colors, today, timer_on, searching=searching)
 
 
 def course_card(
-    group: api.CourseTasks, colors: dict[int, str], today: date, timer_on: bool
+    group: api.CourseTasks,
+    wanted: finding.Wanted,
+    colors: dict[int, str],
+    today: date,
+    timer_on: bool,
 ) -> None:
-    """One course with all of its tasks, so nothing needs a separate page."""
+    """One course with its tasks, so nothing needs a separate page. Its count is of
+    all its open tasks, also when a filter shows only some."""
     course = group["course"]
     cid = course["id"]
     open_count = sum(task["status"] not in FINISHED for task in group["tasks"])
@@ -215,15 +228,27 @@ def course_card(
     ):
         dialogs.open_dialog("edit-course", course_id=cid)
     if group["tasks"]:
-        task_list(group["tasks"], colors, today, timer_on, course_id=cid)
+        shown = [task for task in group["tasks"] if wanted.fits(task)]
+        task_list(shown, colors, today, timer_on, cid, bool(wanted.words))
     else:
         st.caption(f":gray[{t('no_tasks_yet')}]")
 
 
 def course_grid(
-    groups: list[api.CourseTasks], colors: dict[int, str], today: date, timer_on: bool
+    groups: list[api.CourseTasks],
+    wanted: finding.Wanted,
+    colors: dict[int, str],
+    today: date,
+    timer_on: bool,
 ) -> None:
-    cards: list[api.CourseTasks | None] = [*groups, None]  # None is the "+" card
+    cards: list[api.CourseTasks | None] = [
+        group
+        for group in groups
+        if any(wanted.fits(task) for task in group["tasks"])
+        or (not group["tasks"] and wanted.shows_empty(group["course"]))
+    ]
+    if wanted == finding.Wanted():
+        cards.append(None)  # the "+" card
     for start in range(0, len(cards), CARDS_PER_ROW):
         columns = st.columns(CARDS_PER_ROW)
         for column, group in zip(columns, cards[start : start + CARDS_PER_ROW]):
@@ -240,4 +265,4 @@ def course_grid(
                     ):
                         dialogs.open_dialog("add-course")
                 else:
-                    course_card(group, colors, today, timer_on)
+                    course_card(group, wanted, colors, today, timer_on)

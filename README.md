@@ -461,6 +461,8 @@ Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts unti
 
 **Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
 
+**Finding a task:** the search field above the list looks in titles and course names, in any language and any order of words, and ignores upper case and vowel points. **Filter** narrows by course and by type. They work together and in both views, the backend's order stays, and a search also shows completed items. While something is filtered, a line says how many are shown, and **Show everything** clears it all. Exporting to a calendar ignores the search and the filters.
+
 **Today**, the card on top of the tasks, shows what the weekly plan holds for today and how much was studied. **Start timer** measures study time; the clock ticks in the browser with CSS, so the page does not run again every second. The timer is optional: **Add study time** enters it by hand, and marking a task as done needs neither. A wrong entry can be deleted in the same dialog, and a timer left on for over 12 hours asks how long was really studied.
 
 **Import from text** opens a window for an announcement, a syllabus, a lecture transcript or a PDF, and the day it was written. Each item found is shown with the sentence it comes from and small tags for what is missing or worth checking; a missing course, date or exam time is asked for right there, and the rest is under **Edit details**. A deadline with no time gets the end of that day and says so; an exam's time is never assumed. Items that are past, unchanged or probably already in the list start unticked, also when that shows only after the course is chosen; ticking such an item adds it anyway. Only ticked items are saved, all or none. If the AI service fails, nothing is saved and the text stays. With the default `AI_MODEL=test` it always fails, since there is no model to read the text.
@@ -496,6 +498,7 @@ uv run ruff check .
 ```
 
 `tests/test_app.py` runs the page with Streamlit's `AppTest` (no browser) and fakes the backend with `respx`, so each state can be produced on demand: the landing screen, log in and sign up (including a wrong password and a validation error), both views and the empty state, the backend being down, an expired session, a write whose reply was lost, and the exact JSON the forms send with the user's token.
+`tests/test_finding.py` covers the search and the filters: what matches, both views, clearing, and a course that was deleted meanwhile.
 `tests/test_calendar_window.py` covers the calendar export: what is offered and ticked, the exact request, the file that is downloaded, nothing left to export, and the failures.
 `tests/test_plan_page.py` covers the weekly study plan the same way: the one main action in each state (no free time yet, no plan yet, a plan, an outdated plan with a single update button), the day cards (with titles escaped as HTML), each task's planning line and its breakdown, the details, the exact free time JSON sent, a 422 in words, the AI service down (503) or answering badly (502) with the saved plan still shown and technical details on demand, the backend down, the 100-second timeout, Hebrew, and Hebrew durations.
 `tests/test_change_window.py` covers describing a change of the free time: the exact changes shown, unticking, correcting and rewording, partial and unsupported texts, the failures, free time changed elsewhere, and that the plan is never rebuilt.
@@ -716,6 +719,7 @@ frontend/
   streamlit_app.py the page itself: loads data, picks a screen
   phone.py         the layout below 640 px: CSS only, over the same widgets
   remember.py      staying logged in after a refresh: one-time tickets and the cookie
+  finding.py       the search and the filters above the list
   calendar_view.py choosing what to export, and downloading the .ics file
   account.py       landing screen, log in, sign up, log out
   views.py         the task lists: by due date, and course cards with their tasks

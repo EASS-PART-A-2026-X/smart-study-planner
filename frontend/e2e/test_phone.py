@@ -34,7 +34,7 @@ PROBLEMS = """() => {
     if (box.left < -1 || box.right > innerWidth + 1) found.push('off screen: ' + name);
     if (e.matches('p') && e.scrollWidth > e.clientWidth + 2) found.push('cut: ' + name);
     if (e.matches('.stButton button, [data-testid=stPopoverButton], summary, '
-                  + '[data-variant=segmented_control]')
+                  + '[data-variant=segmented_control], [data-variant=pills]')
         && (box.width < 43.5 || box.height < 43.5)) found.push('small: ' + name);
   }
   return [...new Set(found)];
@@ -112,6 +112,19 @@ def test_every_screen_fits(page: Page, stack, width: int, language: str):
         looks_right(page)
         page.keyboard.press("Escape")
         expect(page.get_by_role("dialog")).to_have_count(0)
+    filters = widget(page, "find").get_by_test_id("stPopoverButton")
+    filters.click()
+    pills = page.locator("[class*=st-key-find-types] button")
+    pills.first.click()
+    expect(widget(page, "found")).to_be_visible()
+    expect(pills.last).to_be_visible()  # stays open for another choice
+    assert pills.last.bounding_box()["height"] >= 43.5
+    looks_right(page)
+    page.keyboard.press("Escape")
+    expect(pills).to_have_count(0)
+    looks_right(page)
+    click(page, "find-clear")
+    expect(widget(page, "found")).to_have_count(0)
     page.locator(f"[class*='-row-{task}'] summary").click()
     expect(widget(page, f"edit-{task}")).to_be_visible()
     looks_right(page)
