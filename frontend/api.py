@@ -73,6 +73,14 @@ class CourseTasks(TypedDict):
     tasks: list[Task]
 
 
+class TaskView(TypedDict):
+    """How the user last looked at their tasks (TaskViewBody)."""
+
+    view: str  # "urgency" or "course"
+    course_ids: list[int]
+    types: list[str]
+
+
 class Constraints(TypedDict):
     """A user's limits for the study plan (ConstraintsPublic)."""
 
@@ -268,6 +276,12 @@ class Backend:
 
     def log_out(self) -> None:
         self._call("POST", "/auth/logout")
+
+    def get_task_view(self) -> TaskView:
+        return _json(self._call("GET", "/task-view"))
+
+    def save_task_view(self, view: TaskView) -> None:
+        self._call("PUT", "/task-view", json=view)
 
     def list_courses(self) -> list[Course]:
         return _json(self._call("GET", "/courses"))

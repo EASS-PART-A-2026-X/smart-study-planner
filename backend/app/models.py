@@ -235,6 +235,16 @@ class StudySession(SQLModel, table=True):
     minutes: int | None = None
 
 
+class TaskView(SQLModel, table=True):
+    """How a user last looked at their tasks, see app/remembering.py. Plain text and
+    not enums, like User.language, so an unknown value can still be read."""
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    view: str
+    course_ids: list = Field(sa_column=Column(JSON, nullable=False))
+    types: list = Field(sa_column=Column(JSON, nullable=False))
+
+
 # ---- Study plan (EX3); request and response models are in app/planning.py ----
 
 

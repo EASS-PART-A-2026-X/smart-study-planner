@@ -10,6 +10,7 @@ from tests.test_app import (
     STATISTICS,
     backend,  # noqa: F401 (a fixture)
     logged_in,
+    sent_json,
     task,
 )
 
@@ -162,6 +163,75 @@ def test_the_filters_stay_while_visiting_the_plan(backend):  # noqa: F811
     at.button_group(key="page").set_value("tasks").run()
     assert not at.exception
     assert shown(at) == [3]
+
+
+def saved(backend, answer=None, **view):  # noqa: F811
+    """What the account remembers from the last visit."""
+    view = {"view": "urgency", "course_ids": [], "types": []} | view
+    return backend.get("/task-view").mock(
+        side_effect=[answer] if answer else None,
+        return_value=httpx.Response(200, json=view),
+    )
+
+
+def test_the_last_view_and_filters_come_back(backend):  # noqa: F811
+    read = saved(backend, view="course", course_ids=[1], types=["exam", "party"])
+    at = opened(backend)
+    assert not at.exception
+    assert at.button_group(key="view").value == "course"
+    assert (headings(at), shown(at)) == (["Automata"], [3])
+    assert "Showing 1 of 4" in said(at)
+    at.run()
+    assert read.call_count == 1  # once per login
+
+
+def test_every_choice_is_saved_but_not_the_search(backend):  # noqa: F811
+    kept = backend.put("/task-view").mock(return_value=httpx.Response(200, json={}))
+    at = search(opened(backend), "private words")
+    assert not kept.called
+    choose(at, courses=[2], types=["exam"])
+    at.button_group(key="view").set_value("course").run()
+    view = {"view": "course", "course_ids": [2], "types": ["exam"]}
+    assert sent_json(kept) == view
+    assert b"private" not in b"".join(call.request.content for call in kept.calls)
+    at.button(key="find-clear").click().run()
+    assert sent_json(kept) == view | {"course_ids": [], "types": []}
+
+
+def test_the_selected_view_cannot_be_cleared(backend):  # noqa: F811
+    kept = backend.put("/task-view").mock(return_value=httpx.Response(200, json={}))
+    at = opened(backend, "course")
+    at.button_group(key="view").set_value(None).run()
+    assert at.button_group(key="view").value == "course"
+    assert "new-course" in [b.key for b in at.button]
+    assert kept.call_count == 1
+
+
+def test_a_failed_save_does_not_stop_the_page(backend):  # noqa: F811
+    backend.put("/task-view").mock(side_effect=httpx.ConnectError("down"))
+    at = choose(opened(backend), types=["exam"])
+    assert not at.error
+    assert shown(at) == [3]
+
+
+def test_a_failed_read_is_tried_again_and_overwrites_nothing(backend):  # noqa: F811
+    kept = backend.put("/task-view").mock(return_value=httpx.Response(200, json={}))
+    saved(backend, httpx.Response(500))
+    at = opened(backend)
+    assert at.error and "view" not in [g.key for g in at.button_group]
+    saved(backend, types=["exam"])
+    at.run()
+    assert shown(at) == [3]
+    assert not kept.called
+
+
+def test_logging_out_leaves_nothing_for_the_next_user(backend):  # noqa: F811
+    saved(backend, view="course", types=["exam"])
+    backend.post("/auth/logout").mock(return_value=httpx.Response(204))
+    at = opened(backend)
+    at.button(key="log-out").click().run()
+    assert "filters" not in at.session_state
+    assert "last-view" not in at.session_state
 
 
 def test_there_is_nothing_to_search_before_the_first_task(backend):  # noqa: F811
