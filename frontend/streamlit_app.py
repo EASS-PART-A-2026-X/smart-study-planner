@@ -8,6 +8,7 @@ import streamlit as st
 import account
 import api
 import dialogs
+import finding
 import import_view
 import phone
 import plan_view
@@ -46,7 +47,8 @@ st.html(
       button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {
         background: linear-gradient(180deg, #EBCF74, #D4AF37); border-color: #D4AF37;
         color: #3B2F0B; }
-      [data-variant="segmented_control"][data-selected="true"] {
+      [data-variant="segmented_control"][data-selected="true"],
+      [data-variant="pills"][data-selected="true"] {
         color: #4F400F !important; background: #FBF1CF !important; }
       .user-email { font-size: .85rem; color: #7A7266; margin: 0; }
       [data-testid="stExpander"] details { border-width: 0 0 1px 0; border-radius: 0; }
@@ -240,6 +242,16 @@ st.html(
       .tag { font-size: .74rem; border-radius: 1rem; padding: .1rem .6rem;
              background: #F6F3EC; color: #4F493F; }
       .tag.warn { background: #FBF1CF; color: #6B4A00; }
+      /* Search and filters share a line with the calendar export. */
+      [data-testid="stLayoutWrapper"]:has(> .st-key-find) { flex: 1 1 60%; }
+      .st-key-find > [data-testid="stLayoutWrapper"], .st-key-find > .st-key-filters { flex: none; width: auto; }
+      .st-key-find > .st-key-find-text { flex: 0 1 20rem; }
+      .st-key-find [data-testid="stTextInput"] input { font-size: .85rem; }
+      [data-variant="pills"] { height: auto; max-width: 100%; }
+      [data-variant="pills"] :is(p, [data-testid="stMarkdownContainer"]) {
+        white-space: normal; overflow: visible; text-align: start; }
+      .st-key-found p { font-size: .85rem; color: #6B655C; }
+      .st-key-found button p { color: inherit; }
       /* A task: the course's color at the start, the title over a quiet line, and
          the due date at the end. */
       [class*="-row-"][class*="st-key-c"], [class*="-head-"][class*="st-key-c"] {
@@ -339,12 +351,21 @@ with st.container(
             t("add_task"), key="add-task", type="primary", icon=":material/add:"
         ):
             dialogs.open_dialog("add-task")
+    wanted = finding.bar(courses) if tasks else finding.Wanted()
     views.calendar_button(tasks)
 
+shown = [task for task in tasks if wanted.fits(task)]
+# Always takes one place on the page, like the notice above.
+with st.container():
+    if wanted != finding.Wanted():
+        finding.summary(len(shown), len(tasks))
+
 if view == "course":
-    views.course_grid(groups, colors, today, timer_on=running is not None)
-else:  # also when clicking the selected option again cleared it
-    views.urgency_view(tasks, courses, colors, today, timer_on=running is not None)
+    views.course_grid(groups, wanted, colors, today, timer_on=running is not None)
+elif shown or not tasks:  # otherwise "no match" is said above
+    views.urgency_view(
+        shown, courses, colors, today, running is not None, bool(wanted.words)
+    )
 
 if st.session_state.get("dialog", {}).get("name") == "import":
     dialogs.open_as("dlg_import", import_view.window, courses, width="medium")
