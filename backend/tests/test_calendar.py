@@ -11,6 +11,7 @@ from app.models import CoursePublic, TaskPublic
 
 SOON = (datetime.now() + timedelta(days=5)).replace(second=0, microsecond=0)
 JERUSALEM = ZoneInfo("Asia/Jerusalem")
+NAMES = {7: "seven"}  # the calendar_id of make_task
 
 
 def events(content: bytes) -> list:
@@ -55,19 +56,42 @@ def make_task(**fields) -> TaskPublic:
 
 
 def test_the_file_downloads_as_a_calendar(client):
-    task = add(client, "Report", link="https://example.com/r", notes="Two pages")
+    add(client, "Report", link="https://example.com/r", notes="Two pages")
 
     response = client.get("/calendar.ics")
 
     assert response.headers["content-type"].startswith("text/calendar")
     assert 'filename="study-planner.ics"' in response.headers["content-disposition"]
     [event] = events(response.content)
-    assert event["uid"] == f"task-{task}@smart-study-planner"
+    assert event["uid"].endswith("@smart-study-planner")
     assert event["summary"] == "Report (Automata)"
     assert event["description"] == "https://example.com/r\nTwo pages"
     assert event.decoded("dtstart") == SOON.astimezone(UTC)
     assert "dtend" not in event  # how long it takes is not known
     assert "duration" not in event
+
+
+def uids(client) -> dict[str, str]:
+    content = client.get("/calendar.ics").content
+    return {str(event["summary"]): str(event["uid"]) for event in events(content)}
+
+
+def test_an_event_keeps_its_name_when_the_task_changes(client):
+    task = add(client, "Report")
+    before = uids(client)["Report (Automata)"]
+    changes = {"title": "Essay", "due_at": (SOON + timedelta(days=1)).isoformat()}
+    changed = client.patch(f"/tasks/{task}", json=changes)
+    assert changed.status_code == 200, changed.text
+    assert uids(client) == {"Essay (Automata)": before}
+    assert "calendar_id" not in changed.json()
+
+
+def test_a_new_task_never_takes_over_a_deleted_ones_event(client):
+    first = add(client, "First")
+    old = uids(client)["First (Automata)"]
+    client.delete(f"/tasks/{first}")
+    assert add(client, "Second") == first  # SQLite gives the id again
+    assert uids(client)["Second (Automata)"] != old
 
 
 def test_homework_is_left_out_unless_asked_for(client):
@@ -135,7 +159,7 @@ def test_another_users_tasks_are_404(client, make_client, anon):
     ids=["winter", "summer"],
 )
 def test_times_are_utc_in_winter_and_summer(local, utc):
-    content = make_calendar([make_task(due_at=local)], local, JERUSALEM)
+    content = make_calendar([make_task(due_at=local)], NAMES, local, JERUSALEM)
 
     [event] = events(content)
     assert event.decoded("dtstart") == utc
@@ -148,6 +172,7 @@ def test_user_text_cannot_break_out_of_its_field():
 
     content = make_calendar(
         [make_task(title=title, notes=notes, location="Room 1, floor 2")],
+        NAMES,
         datetime(2027, 1, 1),
         JERUSALEM,
     )
@@ -157,3 +182,15 @@ def test_user_text_cannot_break_out_of_its_field():
     assert event["description"] == notes
     assert event["location"] == "Room 1, floor 2"
     assert all(len(line) <= 75 for line in content.split(b"\r\n"))  # RFC 5545
+
+
+def test_invisible_control_characters_are_left_out():
+    task = make_task(title="Quiz\x00 2\x0b", location="B\x1b5", notes="a\r\nb\x07")
+
+    content = make_calendar([task], NAMES, datetime(2027, 1, 1), JERUSALEM)
+
+    [event] = events(content)
+    assert event["summary"] == "Quiz 2 (Automata)"
+    assert event["location"] == "B5"
+    assert event["description"] == "a\nb"
+    assert not set(content) & (set(range(32)) - {10, 13})

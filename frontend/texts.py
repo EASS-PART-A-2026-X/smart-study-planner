@@ -345,14 +345,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "איך מוסיפים את הקובץ ליומן",
     },
     "cal_steps": {
-        "en": "- **Google Calendar:** on a computer, open Settings, choose "
-        "**Import & export**, select the file and choose **Import**.\n"
+        "en": "- **iPhone:** open this site in Safari and download the file. Tap it in "
+        "Safari's downloads, then **Add All**. If that is not offered, use a computer.\n"
+        "- **Google Calendar, also for Android:** the phone app does not import files. "
+        "On a computer, open Settings, choose **Import & export**, select the file and "
+        "choose **Import**. The events then appear on the phone too.\n"
         "- **Apple Calendar:** on a Mac, choose **File > Import** and select the "
         "file.\n"
         "- **Outlook:** in the calendar, choose **Add calendar**, then **Upload from "
         "file**.",
-        "he": "- **יומן Google:** במחשב, פותחים את ההגדרות, בוחרים **ייבוא וייצוא**, "
-        "בוחרים את הקובץ ולוחצים על **ייבוא**.\n"
+        "he": "- **iPhone:** פותחים את האתר ב-Safari ומורידים את הקובץ. מקישים עליו "
+        "ברשימת ההורדות של Safari, ואז על **הוספת הכול** (Add All). אם האפשרות לא מופיעה, "
+        "מייבאים במחשב.\n"
+        "- **יומן Google, גם ל-Android:** האפליקציה בטלפון לא מייבאת קבצים. במחשב, "
+        "פותחים את ההגדרות, בוחרים **ייבוא וייצוא**, בוחרים את הקובץ ולוחצים על "
+        "**ייבוא**. האירועים יופיעו אחר כך גם בטלפון.\n"
         "- **היומן של Apple:** ב-Mac, בוחרים **File > Import** ואת הקובץ.\n"
         "- **Outlook:** ביומן, בוחרים **הוספת לוח שנה** ואז **העלאה מקובץ**.",
     },

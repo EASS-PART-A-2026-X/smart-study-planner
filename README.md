@@ -328,7 +328,7 @@ The backend applies the changes itself and checks the result with the same rules
 
 `GET /calendar.ics` returns a file to import into Google Calendar, Outlook or Apple Calendar. It has the user's unfinished work that is still ahead: exams, submissions, online quizzes and projects. Homework is left out unless asked for: `?types=homework&types=exam` chooses types, and `?task_ids=3&task_ids=8` chooses exact tasks.
 
-- It is a copy made at that moment; the calendar does not follow later changes. Each task keeps the same event id (`UID`), so a calendar app can match it when a newer file is imported.
+- It is a copy made at that moment; the calendar does not follow later changes. Each task has its own random event id (`UID`), which stays when the task changes and is never given to another task, so a calendar app can match it when a newer file is imported.
 - An event is a moment, with no end time, because the app does not know how long an exam takes.
 - Times are written in UTC, so each calendar shows them in its own time zone.
 
@@ -473,7 +473,7 @@ The chosen view and filters are saved to the account and return at the next logi
 
 Each course has one pastel color, the same in the list, the course cards and the weekly plan. It follows the order the courses were added, so a new course never changes the others; after eight courses the colors repeat.
 
-**Export to calendar**, above the list, downloads an `.ics` file for Google Calendar, Apple Calendar or Outlook. It holds what is still ahead and not done, chosen by type; homework starts unticked. The window says that the file is a one-time copy, since a calendar does not follow later changes, and has short steps for each calendar app.
+**Export to calendar**, above the list, downloads an `.ics` file for Google Calendar, Apple Calendar or Outlook. It holds what is still ahead and not done, chosen by type; homework starts unticked. The window says that the file is a one-time copy, since a calendar does not follow later changes, and has short steps for each calendar app, on a phone too.
 
 **Weekly study plan:**
 
