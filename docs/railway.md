@@ -54,6 +54,16 @@ The variables, with placeholder values, are in [`deploy/railway.env.example`](..
 
 ## Before publishing
 
+On this computer, with Docker running (under a minute after the build):
+
+```bash
+docker compose -f deploy/compose.hosted.yml up --build --wait
+python scripts/check_hosted.py --rehearsal
+docker compose -f deploy/compose.hosted.yml down --volumes     # deletes the rehearsal's own data only
+```
+
+Then, in Railway:
+
 - [ ] CI on `main` is green.
 - [ ] `backend` and `ai-service` have no public domain and no TCP proxy.
 - [ ] The volume is on `backend`, at `/app/data`.
@@ -62,10 +72,17 @@ The variables, with placeholder values, are in [`deploy/railway.env.example`](..
 
 ## After publishing
 
+A deployment is verified only when these pass on its own address:
+
+```bash
+python scripts/check_hosted.py https://SITE
+cd frontend && uv run pytest e2e/test_e2e.py e2e/test_refresh.py --base-url https://SITE --browser-channel chrome
+```
+
+The second line signs up a few throwaway accounts (`e2e-...@example.com`) with made-up data, which stay there. It adds, finishes and deletes a task, and checks that a refresh keeps the login and that its cookie is `Secure` and `HttpOnly`. By hand:
+
 - [ ] All three services show a passed healthcheck.
-- [ ] Sign up with a made-up address, add a course and a task, build a plan.
-- [ ] Refresh: still logged in. In the browser's tools, the `planner_session` cookie is `Secure` and `HttpOnly`.
-- [ ] Redeploy `backend`: the task and the plan are still there. A short break is expected, because a volume allows only one running copy.
+- [ ] Build a plan, then redeploy `backend`: the plan is still there. A short break is expected, because a volume allows only one running copy.
 - [ ] `demo@example.com` cannot log in.
 - [ ] Open the address on a phone, on mobile data.
 - [ ] After a day, compare the usage page with the estimate below, and try a manual backup. Railway allows [10 per volume, up to half its size](https://docs.railway.com/volumes/backups#volume-backup-limits); its pages do not say whether Trial and Free include them.
@@ -111,6 +128,6 @@ On one computer, with [`deploy/compose.hosted.yml`](../deploy/compose.hosted.yml
 - `SIGKILL` in the middle of writing, four times: all 39 confirmed tasks were there after the restart, and SQLite's integrity check passed.
 - WebSocket: `101` from the site's own address, `403` from another one.
 
-CI repeats the part with the root-owned volume, `PORT` and 0.5 GB on every pull request.
+`scripts/check_hosted.py --rehearsal` repeats what can be automated, here and in CI on every pull request: the root-owned volume, `PORT`, 0.5 GB, only the frontend published, the API hidden, the origin checks, no demo account, and data that survives replacing every container.
 
-**Not checked:** Railway's own builder, proxy, network and volume; waking from sleep; the real cost. A real AI model was never called.
+This is **local readiness, not a verified deployment**. **Not checked:** Railway's own builder, proxy, network and volume; waking from sleep; the real cost. A real AI model was never called.

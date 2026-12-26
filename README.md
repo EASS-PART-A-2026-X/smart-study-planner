@@ -84,6 +84,7 @@ Not deployed yet. [Hosting on Railway](docs/railway.md) lists the services, sett
 
 ```bash
 docker compose -f deploy/compose.hosted.yml up --build --wait     # http://localhost:18501
+python scripts/check_hosted.py --rehearsal                        # what must hold on a public site
 docker compose -f deploy/compose.hosted.yml down                  # add --volumes to delete its data
 ```
 
@@ -695,6 +696,7 @@ Fifteen cases can compare models on this task; they are not a general ranking. T
 docker-compose.yml  the three services, the demo data and the data volume
 docs/               EX3 evidence, and the demo and recording script
 scripts/check_stack.py  checks the running stack: a plan, persistence, a stopped AI service
+scripts/check_hosted.py  checks the hosted setup: the rehearsal here, or a public address
 docs/railway.md     hosting on Railway: settings, limits, checks, what is missing
 deploy/             a local rehearsal of the hosted setup, and its variables with placeholders
 backend/

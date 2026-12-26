@@ -40,6 +40,7 @@ def test_a_refresh_and_a_new_tab_keep_the_login_until_logging_out(page: Page):
     top = widget(page, "log-out").bounding_box()["y"]
     (cookie,) = cookies(page)
     assert (cookie["httpOnly"], cookie["sameSite"]) == (True, "Strict")
+    assert cookie["secure"] == page.url.startswith("https://")
     assert COOKIE not in page.evaluate("document.cookie")
     assert cookie["value"] not in page.content() + page.url
     kept = page.evaluate("JSON.stringify([{...localStorage}, {...sessionStorage}])")
