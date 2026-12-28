@@ -1,5 +1,6 @@
 """Pop-up windows: add or edit a task, and add, rename or delete a course."""
 
+from contextlib import suppress
 from datetime import date, datetime, time
 
 import streamlit as st
@@ -67,12 +68,11 @@ def task_fields(
     task: api.Task | None = None,
     course_id: int | None = None,
 ) -> dict:
-    """Draw the inputs for one task type (inside a form) and return a request body."""
+    """Draw the inputs for one task type (inside a form) and return a request body.
+    A new task's course is chosen before the form: see course_field."""
     current: dict = dict(task) if task else {}
     is_exam = task_type == "exam"
     due = datetime.fromisoformat(current["due_at"]) if current else None
-    names = {course["id"]: course["name"] for course in courses}
-    chosen = current.get("course_id", course_id)
 
     body = {
         "title": st.text_input(
@@ -82,15 +82,20 @@ def task_fields(
             required=True,
             key=f"{key}-title",
         ),
-        "course_id": st.selectbox(
+        "course_id": course_id,
+    }
+    if task:
+        names = {course["id"]: course["name"] for course in courses}
+        body["course_id"] = st.selectbox(
             t("course"),
             list(names),
-            index=list(names).index(chosen) if chosen in names else None,
+            index=list(names).index(task["course_id"])
+            if task["course_id"] in names
+            else None,
             format_func=names.get,
             placeholder=t("choose_course"),
             key=f"{key}-course",
-        ),
-    }
+        )
     day_col, time_col = st.columns(2)
     due_date = day_col.date_input(
         t("exam_date") if is_exam else t("due_date"),
@@ -165,12 +170,84 @@ def missing_fields(body: dict) -> str | None:
 # in the user's current language.
 
 
-def add_task(courses: list[api.Course], course_id: int | None = None) -> None:
-    if not courses:
-        st.info(t("need_course_first"))
+def create_missing_course(courses: list[api.Course], dialog: dict) -> None:
+    """Runs before the window is drawn again, so the new course can be chosen in it."""
+    name = st.session_state["course-new-name"]
+    if not name.strip():
+        dialog["course_problem"] = t("need_course_name")
         return
+    backend = account.backend()
+    try:
+        created = backend.create_course(name)
+    except api.BackendError as exc:
+        dialog["course_problem"] = error_message(exc)
+        if exc.code == "backend_says":  # the name is taken, maybe since this opened
+            with suppress(api.BackendError):
+                dialog["courses"] = backend.list_courses()
+        return
+    both = [*courses, created]
+    dialog["courses"] = sorted(both, key=lambda course: course["name"].casefold())
+    dialog["adding"] = False
+    st.session_state["add-course"] = created["id"]
+
+
+def course_field(courses: list[api.Course], dialog: dict) -> int | None:
+    """Choose the new task's course, or add one that is missing, in the same window.
+
+    This is outside the task's form and redraws the window only, not the page: what
+    was typed in the form waits in the browser until it is sent.
+    """
+    courses = dialog.get("courses", courses)
+    course_id = None
+    if courses:
+        if "add-course" not in st.session_state:
+            st.session_state["add-course"] = dialog.get("course_id")
+        names = {course["id"]: course["name"] for course in courses}
+        course_id = st.selectbox(
+            t("course"),
+            list(names),
+            index=None,
+            format_func=names.get,
+            placeholder=t("choose_course"),
+            key="add-course",
+        )
+        if not dialog.get("adding"):
+            st.button(
+                t("add_new_course"),
+                key="course-new",
+                type="tertiary",
+                icon=":material/add:",
+                on_click=dialog.update,
+                kwargs={"adding": True},
+            )
+            return course_id
+    with st.form("course-new-form", border=False):
+        st.text_input(t("course_name"), max_chars=100, key="course-new-name")
+        with st.container(horizontal=True):
+            st.form_submit_button(  # the first one, so Enter adds the course
+                t("add_course"),
+                key="course-new-submit",
+                on_click=create_missing_course,
+                args=(courses, dialog),
+            )
+            if courses:
+                st.form_submit_button(
+                    t("cancel"),
+                    key="course-new-cancel",
+                    type="tertiary",
+                    on_click=dialog.update,
+                    kwargs={"adding": False},
+                )
+        if problem := dialog.pop("course_problem", None):
+            st.error(problem)
+    return course_id
+
+
+def add_task(courses: list[api.Course], dialog: dict) -> None:
     # Outside the form, so choosing a type redraws the form with that type's fields.
     task_type = st.selectbox(t("type"), TYPES, format_func=type_name, key="add-type")
+    with st.container():  # always one place, so the form below never moves
+        course_id = course_field(courses, dialog)
     with st.form("add-task", border=False):
         body = {
             "type": task_type,
@@ -179,6 +256,9 @@ def add_task(courses: list[api.Course], course_id: int | None = None) -> None:
         if st.form_submit_button(
             t("add_task"), type="primary", key="add-submit", width="stretch"
         ):
+            if dialog.get("adding"):  # not saved in another course by mistake
+                st.warning(t("finish_new_course"))
+                return
             if problem := missing_fields(body):
                 st.warning(problem)
                 return
@@ -390,7 +470,7 @@ def show_open(
                 "dlg_add_task",
                 add_task,
                 courses,
-                dialog.get("course_id"),
+                dialog,
                 width="medium",
             )
         case "calendar":

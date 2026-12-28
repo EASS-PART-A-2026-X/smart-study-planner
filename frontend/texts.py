@@ -265,9 +265,9 @@ TEXTS: dict[str, dict[str, str]] = {
     "dlg_edit_task": {"en": "Edit", "he": "עריכה"},
     "dlg_new_course": {"en": "New course", "he": "קורס חדש"},
     "dlg_edit_course": {"en": "Edit course", "he": "עריכת קורס"},
-    "need_course_first": {
-        "en": "Add a course first: choose **By course**, then the **+** card.",
-        "he": "קודם מוסיפים קורס: בוחרים **לפי קורס**, ואז את הכרטיס **+**.",
+    "finish_new_course": {
+        "en": "First add the new course, or cancel it.",
+        "he": "קודם צריך להוסיף את הקורס החדש, או לבטל.",
     },
     "type": {"en": "Type", "he": "סוג"},
     "title": {"en": "Title", "he": "כותרת"},
