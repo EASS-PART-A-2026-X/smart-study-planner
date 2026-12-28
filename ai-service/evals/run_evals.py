@@ -5,10 +5,13 @@
 
 --all adds the held-out cases; use it to check a final change, not to tune a prompt.
 --repeat 3 asks each question three times: a model does not always answer the same.
+--pause 20 waits between cases: a free key allows few tokens a minute, and a refused
+request would count as a wrong answer.
 --save writes the report to evals/results/, named by the date and the model.
 """
 
 import argparse
+import asyncio
 import logging
 import re
 from collections import defaultdict
@@ -65,11 +68,20 @@ def load_dataset(held_out: bool = True) -> Dataset[Inputs, dict, dict]:
 
 
 def run(
-    model: Model | str = MODEL, held_out: bool = True, repeat: int = 1
+    model: Model | str = MODEL,
+    held_out: bool = True,
+    repeat: int = 1,
+    pause: float = 0,
 ) -> EvaluationReport:
     """Every case's answer and scores. "test" means the offline baseline."""
 
+    started = False
+
     async def answer(inputs: Inputs) -> dict:
+        nonlocal started
+        if started:
+            await asyncio.sleep(pause)
+        started = True
         agent, route, request = ROUTES[inputs.endpoint]
         asked = baseline.MODELS[inputs.endpoint] if model == "test" else model
         with agent.override(model=Counted(asked)):
@@ -135,6 +147,7 @@ def parse() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Score the model on evals/cases.yaml")
     parser.add_argument("--all", action="store_true", help="add the held-out cases")
     parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--pause", type=float, default=0, metavar="SECONDS")
     parser.add_argument("--save", action="store_true")
     return parser.parse_args()
 
@@ -142,7 +155,7 @@ def parse() -> argparse.Namespace:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING)
     options = parse()
-    report = run(held_out=options.all, repeat=options.repeat)
+    report = run(held_out=options.all, repeat=options.repeat, pause=options.pause)
     text = summary(report, MODEL, date.today())
     print(text)
     for case in report.cases:  # what to read first: the answers that were not right

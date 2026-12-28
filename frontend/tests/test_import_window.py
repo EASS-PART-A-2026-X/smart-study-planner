@@ -152,6 +152,22 @@ def test_a_missing_course_and_date_are_asked_for(backend):  # noqa: F811
     assert (sent["course_id"], sent["due_at"]) == (2, f"{DAY}T18:00:00")
 
 
+def test_a_date_and_time_that_were_not_read_are_pointed_out(backend):  # noqa: F811
+    review = ["check_date", "check_time", "no_date", "no_time"]
+    at, _ = previewed(backend, item(date=None, time=None, review=review))
+    assert "the text mentions a date" in tags(at)
+    assert "the text mentions a time" in tags(at)
+    at.date_input(key="import-1-0-date").set_value(DAY)
+    at.time_input(key="import-1-0-time").set_value(time(18, 0)).run()
+    assert "warn" not in tags(at)  # the user filled them in
+
+
+def test_an_exams_unread_time_is_missing_and_pointed_out(backend):  # noqa: F811
+    exam = item(type="exam", time=None, review=["check_time", "no_time"])
+    at, _ = previewed(backend, exam)
+    assert "no time" in tags(at) and "the text mentions a time" in tags(at)
+
+
 def test_edits_are_what_is_saved(backend):  # noqa: F811
     confirm = confirming(backend)
     at, _ = previewed(backend, item(review=["relative_date", "check_time"]))
