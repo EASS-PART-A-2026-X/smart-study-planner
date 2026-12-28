@@ -134,6 +134,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "תאריך מחושב, כדאי לבדוק",
     },
     "check_check_date": {"en": "check the date", "he": "כדאי לבדוק את התאריך"},
+    "check_date_in_text": {
+        "en": "the text mentions a date",
+        "he": "בטקסט מופיע תאריך",
+    },
+    "check_time_in_text": {
+        "en": "the text mentions a time",
+        "he": "בטקסט מופיעה שעה",
+    },
     "check_check_time": {"en": "check the time", "he": "כדאי לבדוק את השעה"},
     "check_in_the_past": {"en": "already past", "he": "המועד כבר עבר"},
     "check_may_exist": {

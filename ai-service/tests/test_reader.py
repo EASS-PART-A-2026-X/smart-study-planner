@@ -90,11 +90,118 @@ def test_items_come_back_with_computed_dates(client):
 
 def test_what_the_text_does_not_say_stays_empty(client):
     item = {"quote": "תרגיל 3 באוטומטים", "title": "תרגיל 3", "type": "homework"}
+    text = "תרגיל 3 באוטומטים יפורסם בקרוב, המועד עוד לא נקבע."
+    asked = []
 
-    [found] = extract(client, always({"items": [item]}))["items"]
+    def model(messages, info):
+        asked.append(messages)
+        return reply_with({"items": [item]}, info)
+
+    [found] = extract(client, FunctionModel(model), text=text)["items"]
 
     assert [found[k] for k in ("course_id", "date", "time", "location")] == [None] * 4
     assert found["flags"] == []
+    assert len(asked) == 1
+
+
+# ---- A date or time that the text states and the answer leaves out ----
+
+BARE = {"title": "Exercise 4", "type": "homework"}
+STATED = [
+    ("Exercise 4 is due on 10 January 2027 at 23:59.", ["check_date", "check_time"]),
+    ("Exercise 4 is due January 10th, 8 pm.", ["check_date", "check_time"]),
+    ("Exercise 4 is due tomorrow at noon.", ["check_date", "check_time"]),
+    ("Exercise 4 is due on Sunday.", ["check_date"]),
+    ("Exercise 4: 2027-01-10", ["check_date"]),
+    ("Exercise 4, Sunday, eight in the evening", ["check_date", "check_time"]),
+    ("תרגיל 4 ביום ראשון עד שמונה בערב", ["check_date", "check_time"]),
+    ("Exercise 4: 10/1/27", ["check_date"]),
+    ("תרגיל 4 להגשה עד 10.1.2027 בשעה 23:59.", ["check_date", "check_time"]),
+    ("תרגיל 4 להגשה ב-10.1", ["check_date"]),
+    ("תרגיל 4 להגשה ב־10 בינואר בחצות", ["check_date", "check_time"]),
+    ("תרגיל 4 להגשה ביום שני", ["check_date"]),
+    ("תרגיל 4 להגשה ביום ב׳", ["check_date"]),
+    ("תרגיל 4 להגשה מחר", ["check_date"]),
+    ("Exercise 4 is due 5 May by 8pm", ["check_date", "check_time"]),
+]
+
+
+@pytest.mark.parametrize(("text", "flags"), STATED)
+def test_leaving_out_what_the_text_states_is_never_silent(client, text, flags):
+    asked = []
+
+    def model(messages, info):
+        asked.append(str(messages[-1]))
+        return reply_with({"items": [BARE | {"quote": text}]}, info)
+
+    answer = extract(client, FunctionModel(model), text=text)
+
+    [found] = answer["items"]
+    assert (found["date"], found["time"], found["flags"]) == (None, None, flags)
+    assert answer["failure_reason"] is None
+    # Asked about it once, not until the budget is gone.
+    assert len(asked) == 2
+    assert "the text states a date and the answer has none" in asked[1]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Exercise 4 covers section 3.14 and pages 10-120.",
+        "Exercise 4 is worth 3 marks, or 5 decimal points.",
+        "Exercise 4 may take 3 hours, version 1.2.3.4.",
+        "Exercise 4: the date will be published next week.",
+        "תרגיל 4 על פרקים 3 עד 5, יפורסם בשבוע הבא.",
+        "תרגיל 4: מחרוזות. יחס של 1:3.",
+    ],
+)
+def test_other_numbers_are_not_taken_for_a_date_or_time(client, text):
+    [found] = extract(
+        client, always({"items": [BARE | {"quote": text.split(".")[0]}]}), text=text
+    )["items"]
+
+    assert found["flags"] == []
+
+
+def test_the_second_answer_can_fill_in_the_date(client):
+    text = "תרגיל 4 באוטומטים להגשה עד 10.1.2027 בשעה 23:59."
+    bare = {"quote": text, "title": "תרגיל 4", "type": "homework"}
+    day = {"kind": "calendar", "day": 10, "month": 1, "year": 2027}
+    asked = []
+
+    def model(messages, info):
+        asked.append(messages)
+        full = bare | {"date": day, "time": "23:59"}
+        return reply_with({"items": [full if len(asked) > 1 else bare]}, info)
+
+    [found] = extract(client, FunctionModel(model), text=text)["items"]
+
+    assert (found["date"], found["time"]) == ("2027-01-10", "23:59")
+    assert found["flags"] == []
+
+
+def test_a_quote_cut_before_the_date_is_noticed(client):
+    # The date is in the same sentence. The next line is about something else.
+    text = "Exercise 4 in Automata, due 10.1\nExercise 5 in Automata"
+    items = [BARE | {"quote": f"Exercise {n} in Automata"} for n in (4, 5)]
+
+    found = extract(client, always({"items": items}), text=text)["items"]
+
+    assert [item["flags"] for item in found] == [["check_date"], []]
+
+
+def test_a_doubt_never_costs_an_answer(client):
+    # Two answers were refused, so this is the last turn: it is kept, and marked.
+    bare = BARE | {"quote": "תרגיל 3 באוטומטים"}
+    turns = iter([bare | {"course_id": 99}, bare | {"course_id": 98}, bare])
+
+    answer = extract(
+        client,
+        FunctionModel(lambda _, info: reply_with({"items": [next(turns)]}, info)),
+    )
+
+    assert answer["failure_reason"] is None
+    assert answer["items"][0]["flags"] == ["check_date", "check_time"]
 
 
 def test_a_text_without_tasks_gives_an_empty_list(client):
@@ -163,6 +270,39 @@ def test_a_provider_failure_is_not_an_empty_list(client):
     answer = extract(client, FunctionModel(fail))
 
     assert answer["failure_reason"] == "provider_error"
+
+
+def unreadable(code: str = "output_parse_failed") -> ModelHTTPError:
+    """Groq's answer when the model wrote something that is not an answer. It quotes
+    what the model wrote, and so the user's text."""
+    error = {"code": code, "failed_generation": "We need to report: מבחן"}
+    return ModelHTTPError(400, "some-model", {"error": error})
+
+
+@pytest.mark.parametrize(
+    ("errors", "items", "reason", "asked"),
+    [
+        ([unreadable()], 1, None, 2),
+        ([unreadable()] * 5, 0, "invalid_output", 2),
+        ([unreadable("other")] * 5, 0, "provider_error", 1),
+    ],
+)
+def test_an_unreadable_answer_is_asked_for_once_more(
+    client, caplog, errors, items, reason, asked
+):
+    left, calls = list(errors), []
+
+    def model(messages, info):
+        calls.append(messages)
+        if left:
+            raise left.pop()
+        return reply_with({"items": [EXAM]}, info)
+
+    answer = extract(client, FunctionModel(model))
+
+    assert (len(answer["items"]), answer["failure_reason"]) == (items, reason)
+    assert len(calls) == asked
+    assert "מבחן" not in caplog.text and "failed_generation" not in caplog.text
 
 
 @pytest.mark.parametrize(

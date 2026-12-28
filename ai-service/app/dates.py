@@ -5,6 +5,7 @@ to work out which date that is, because models get this wrong. resolve() compute
 the date from the day the text was written, and reports what it had to assume.
 """
 
+import re
 from datetime import date, timedelta
 from typing import Literal
 
@@ -19,6 +20,36 @@ Weekday = Literal[
 # A date without a year is the first one from this many days before the text on:
 # a lecture in January may mention an exercise from December.
 LOOK_BACK_DAYS = 60
+
+# Whether a text states a date or an hour, in any of the common ways. Used only to
+# notice that an answer left one out, never to read it: which date belongs to which
+# task is for the model to say and for the user to confirm.
+MONTHS = (
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?"
+    r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+    r"|may(?!\s+(?!at\b|by\b|before\b)[a-z])"  # not "exercise 4 may take long"
+    r"|ב?(?:ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)"
+)
+STATED_DATE = re.compile(
+    r"(?<!\d)(?<!\d[.:/-])(?:0?[1-9]|[12]\d|3[01])([./-])(?:0?[1-9]|1[0-2])"
+    r"(?:\1(?:\d{4}|\d{2}))?(?![\d:/-]|\.\d)"
+    r"|\b\d{4}-\d{2}-\d{2}\b"
+    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{MONTHS})\b"
+    rf"|\b(?:{MONTHS})\s+\d{{1,2}}(?:st|nd|rd|th)?\b"
+    r"|\b(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|\btomorrow\b"
+    r"|יום (?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת|[א-ו]['׳])|\bמחר(?:תיים)?\b",
+    re.IGNORECASE,
+)
+STATED_TIME = re.compile(
+    r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b\d{1,2}\s?[ap]\.?m\b"
+    # Hours in words, as people say them: "eight in the evening", "שמונה בערב".
+    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+    r"(?: o'clock| in the (?:morning|afternoon|evening)| at night)\b"
+    r"|(?:אחת|שתיים|שתים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|עשרה)(?: וחצי| ורבע)?"
+    r" (?:בבוקר|בצהריים|אחר הצהריים|אחרי הצהריים|בערב|בלילה)\b"
+    r"|\bat (?:noon|midnight)\b|\bבשעה\b|\bב?(?:חצות|צהריים)\b",
+    re.IGNORECASE,
+)
 
 
 class DateRef(BaseModel):

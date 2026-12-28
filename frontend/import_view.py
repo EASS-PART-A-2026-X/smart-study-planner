@@ -158,19 +158,28 @@ def day_words(item: dict, day: date) -> str:
     return f"{day_label(day)} {day.year}" if assumed else day_label(day)
 
 
-def to_check(item: dict, day: date | None, at: time | None) -> list[str]:
+def to_check(
+    item: dict, day: date | None, at: time | None, usual: time | None
+) -> list[str]:
     """What still needs a look, given the values as they are now."""
     review, notes = item["review"], []
     if day is None:
         notes.append("no_date")
+        if "check_date" in review:  # the text has one that was not read
+            notes.append("date_in_text")
     elif day.isoformat() == item["date"]:  # a date the user changed is theirs
         notes += [flag for flag in CHECK_DATE if flag in review]
     if day and day < date.today():
         notes.append("in_the_past")
     if at is None:
         notes.append("no_time")
+        if "check_time" in review:
+            notes.append("time_in_text")
     elif not item["time"]:
-        if item["task"] is None and at == time(23, 59):
+        # The time shown is a usual one, not the text's, until the user changes it.
+        if "check_time" in review and at == usual:
+            notes.append("time_in_text")
+        elif item["task"] is None and at == time(23, 59):
             notes.append("usual_time")
     elif at == time.fromisoformat(item["time"]) and "check_time" in review:
         notes.append("check_time")
@@ -236,7 +245,7 @@ def new_fields(
             )
         )
     body["due_at"] = datetime.combine(day, at).isoformat() if day and at else None
-    notes = to_check(item, day, at)
+    notes = to_check(item, day, at, usual)
     if may_exist(n, item, body, day):
         notes.append("may_exist")
         body["duplicate_ok"] = True  # sent only if the user ticks it, seeing the tag
@@ -266,7 +275,7 @@ def moved_fields(
             new, old = f"{new}, {due:%H:%M}", f"{old}, {was:%H:%M}"
         facts.append(t("moved_to", new=new, old=old))
     body = {"task_id": task["id"], "due_at": due.isoformat() if due else None}
-    notes = to_check(item, day, at)
+    notes = to_check(item, day, at, was.time())
     if due == was:
         notes.append("unchanged")
     return body, notes, facts

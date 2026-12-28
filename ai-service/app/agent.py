@@ -13,6 +13,7 @@ from pydantic_ai.models.test import TestModel
 
 from app.planner import proposal_problems, to_hours, to_units
 from app.schemas import WEEKDAYS, Assessment, PlanRequest, PlanResponse, ProposedWeek
+from app.tool_schema import READABLE_OUTPUT
 
 # Stops a looping model. These are not a bill: a provider may charge for more,
 # and a response can cross the token limit before the run stops.
@@ -47,6 +48,7 @@ plan_agent = Agent(
     MODEL,
     output_type=ProposedWeek,
     deps_type=PlanDeps,
+    capabilities=[READABLE_OUTPUT],
     instructions=(
         "You arrange one week of study hours for a student. Call week_overview "
         "first. Use only its dates and task ids. Start from its suggested hours "
