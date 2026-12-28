@@ -231,6 +231,17 @@ def test_an_up_to_date_plan_can_be_planned_again_from_its_details(backend):
     assert at.success[0].value == "Your study plan is ready."
 
 
+def test_a_plan_made_without_the_ai_because_of_its_limit_says_so(backend):
+    answer = PLAN | {"source": "baseline", "fallback_reason": "limit_reached"}
+    backend.post("/plan").mock(return_value=httpx.Response(200, json=answer))
+    at = my_plan(backend)
+
+    at.button(key="plan-again").click().run()
+
+    assert "AI usage limit has been reached for now" in at.success[0].value
+    assert "minute" not in at.success[0].value
+
+
 def test_each_block_has_its_courses_color(backend):
     other = SHEET | {"task_id": 2, "course": "Renamed since"}
     at = my_plan(
@@ -253,6 +264,12 @@ def test_each_block_has_its_courses_color(backend):
             "timeout",
             "calculated by the planning rules, because the AI model took too long.",
             id="fallback",
+        ),
+        pytest.param(
+            "baseline",
+            "limit_reached",
+            "planning rules, because the AI usage limit has been reached.",
+            id="limit",
         ),
     ],
 )

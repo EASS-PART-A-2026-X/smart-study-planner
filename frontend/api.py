@@ -164,6 +164,8 @@ def _failure(response: httpx.Response) -> tuple[str, str, dict]:
             )
         case 503 if _detail(response) == "AI is not set up":
             return "This feature is not available here yet.", "ai_not_set_up", {}
+        case 503 if _detail(response) == "AI usage limit reached":
+            return "The AI usage limit has been reached.", "ai_limit_reached", {}
         case 502 if _detail(response) == "AI service returned invalid output":
             return (
                 (

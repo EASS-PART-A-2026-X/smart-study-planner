@@ -38,8 +38,8 @@ def notify_study_time(session: api.StudySession) -> None:
 def show_ai_error(exc: api.BackendError, no_answer: str, unusable: str) -> None:
     """A failure of the AI service in the words of the screen it happened on, with
     the technical reason on demand. Any other failure is shown as usual."""
-    if exc.code == "ai_not_set_up":  # not an error of the user or of the text
-        st.info(t("ai_not_set_up"))
+    if exc.code in ("ai_not_set_up", "ai_limit_reached"):  # nobody made a mistake
+        st.info(t(exc.code))
         return
     known = {
         "ai_unavailable": (no_answer, "tech_unavailable"),

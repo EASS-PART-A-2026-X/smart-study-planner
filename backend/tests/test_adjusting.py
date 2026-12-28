@@ -132,6 +132,7 @@ def test_failures_are_errors_not_empty_proposals(user, fake_ai):  # noqa: F811
         (refuse, 503, "AI service unavailable"),
         (proposes(failure_reason="timeout"), 503, "AI service unavailable"),
         (proposes(failure_reason="not_configured"), 503, "AI is not set up"),
+        (proposes(failure_reason="limit_reached"), 503, "AI usage limit reached"),
         (
             proposes(failure_reason="invalid_output"),
             502,

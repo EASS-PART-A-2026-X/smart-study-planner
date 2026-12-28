@@ -13,6 +13,8 @@ from pydantic_ai import (
     AgentRunResult,
     ModelAPIError,
     ModelHTTPError,
+    ModelQuotaExceededError,
+    ModelRateLimitError,
     RunUsage,
     UnexpectedModelBehavior,
     UsageLimitExceeded,
@@ -29,6 +31,7 @@ from app.changes import (
     suggested_change,
 )
 from app.planner import make_plan
+from app.provider import connected
 from app.reader import (
     EXTRACT_LIMITS,
     ExtractDeps,
@@ -69,7 +72,8 @@ def health() -> dict[str, str]:
 
 def error_code(exc: ModelHTTPError) -> str | None:
     """The provider's short code. Never log the rest: it may quote the user's text."""
-    error = exc.body.get("error") if isinstance(exc.body, dict) else None
+    body = exc.body if isinstance(exc.body, dict) else {}
+    error = body.get("error", body)  # OpenAI's SDK gives what is inside "error"
     code = error.get("code") if isinstance(error, dict) else None
     return code if isinstance(code, str) and re.fullmatch(r"\w{1,40}", code) else None
 
@@ -78,13 +82,21 @@ async def run_agent(
     agent: Agent, prompt: str, deps: object, limits: UsageLimits
 ) -> AgentRunResult:
     """One run, or two if the model's answer could not be read. Both share the limits."""
-    usage = RunUsage()
-    try:
-        return await agent.run(prompt, deps=deps, usage_limits=limits, usage=usage)
-    except ModelHTTPError as exc:
-        if error_code(exc) != UNREADABLE:
-            raise
-    return await agent.run(prompt, deps=deps, usage_limits=limits, usage=usage)
+    asked = {"deps": deps, "usage_limits": limits, "usage": RunUsage()}
+    async with connected(agent.model) as model:
+        try:
+            return await agent.run(prompt, model=model, **asked)
+        except ModelHTTPError as exc:
+            if error_code(exc) != UNREADABLE:
+                raise
+        return await agent.run(prompt, model=model, **asked)
+
+
+def limit_reached(exc: ModelAPIError) -> bool:
+    """The account may not ask now: too many requests or tokens, or no credit left."""
+    return isinstance(exc, ModelRateLimitError | ModelQuotaExceededError) or (
+        isinstance(exc, ModelHTTPError) and exc.status_code == 429
+    )
 
 
 async def ask(
@@ -110,12 +122,18 @@ async def ask(
         if isinstance(exc, ModelHTTPError):
             code = error_code(exc)
             logger.warning(
-                "%s provider: status=%s code=%s", name, exc.status_code, code
+                "%s provider: status=%s code=%s retry_after=%s",
+                name,
+                exc.status_code,
+                code,
+                exc.retry_after,  # seconds, or None
             )
             if code == UNREADABLE:
                 return failed(FallbackReason.INVALID_OUTPUT)
-            if exc.status_code in SETUP_ERRORS:
-                return failed(FallbackReason.NOT_CONFIGURED)
+        if limit_reached(exc):
+            return failed(FallbackReason.LIMIT_REACHED)
+        if isinstance(exc, ModelHTTPError) and exc.status_code in SETUP_ERRORS:
+            return failed(FallbackReason.NOT_CONFIGURED)
         return failed(FallbackReason.PROVIDER_ERROR)
     except TimeoutError:
         return failed(FallbackReason.TIMEOUT)

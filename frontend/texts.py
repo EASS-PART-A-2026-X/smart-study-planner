@@ -535,6 +535,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "en": "Planning your week. This can take up to a minute...",
         "he": "מתכננים את השבוע. זה יכול לקחת עד דקה...",
     },
+    "plan_built_limit": {
+        "en": "Your study plan is ready. The AI usage limit has been reached for now, "
+        "so the planning rules made it.",
+        "he": "תוכנית הלימוד מוכנה. הגענו למגבלת השימוש ב-AI, ולכן היא חושבה לפי "
+        "כללי התכנון.",
+    },
     "plan_built": {"en": "Your study plan is ready.", "he": "תוכנית הלימוד מוכנה."},
     "plan_set_hours_first": {
         "en": "To create a plan, first set how much free study time you have each day.",
@@ -564,6 +570,10 @@ TEXTS: dict[str, dict[str, str]] = {
     "reason_budget_exceeded": {
         "en": "the AI model used up its budget",
         "he": "מודל ה-AI חרג מהמכסה שלו",
+    },
+    "reason_limit_reached": {
+        "en": "the AI usage limit has been reached",
+        "he": "הגענו למגבלת השימוש ב-AI",
     },
     "reason_not_configured": {
         "en": "no AI model is set up",
@@ -663,6 +673,14 @@ TEXTS: dict[str, dict[str, str]] = {
         "and nothing was saved. For now, you can fill in the details by hand.",
         "he": "האפשרות הזו עדיין לא זמינה כאן. הבעיה היא לא בטקסט שלך, "
         "ושום דבר לא נשמר. בינתיים אפשר למלא את הפרטים ידנית.",
+    },
+    # The provider's limit. When it ends is not known, so no time is promised.
+    "ai_limit_reached": {
+        "en": "The AI usage limit has been reached for now. The problem is not in your "
+        "text, and nothing was saved. You can try again later, or fill in the details "
+        "by hand.",
+        "he": "הגענו למגבלת השימוש ב-AI. הבעיה היא לא בטקסט שלך, ושום דבר לא נשמר. "
+        "אפשר לנסות שוב מאוחר יותר, או למלא את הפרטים ידנית.",
     },
     "tech_details": {"en": "Technical details", "he": "פרטים טכניים"},
     "tech_unavailable": {

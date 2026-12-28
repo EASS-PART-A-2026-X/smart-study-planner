@@ -54,6 +54,11 @@ class AINotConfigured(Exception):
     """The AI service works, but has no model to ask. Trying again cannot help."""
 
 
+class AILimitReached(Exception):
+    """The model's provider refuses until its usage limit resets. Nobody knows here
+    when that is, so nothing is promised."""
+
+
 def _is_transient(exc: BaseException) -> bool:
     if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError)):
         return True
@@ -138,6 +143,10 @@ def ai_errors() -> Iterator[None]:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI is not set up"
         ) from exc
+    except AILimitReached as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI usage limit reached"
+        ) from exc
     except AIServiceBadOutput as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, detail="AI service returned invalid output"
@@ -151,6 +160,8 @@ def check_model_answered(reason: FallbackReason | None) -> None:
         raise AIServiceBadOutput("the model gave no valid answer")
     if reason == FallbackReason.NOT_CONFIGURED:
         raise AINotConfigured
+    if reason == FallbackReason.LIMIT_REACHED:
+        raise AILimitReached
     if reason is not None:
         raise AIServiceUnavailable(f"the model did not answer: {reason.value}")
 
