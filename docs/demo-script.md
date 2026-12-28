@@ -12,6 +12,7 @@ The steps on the site and in the terminal were run in this order on 2026-12-23, 
 3. Open and log in to nothing else. Prepare four windows: the site at http://localhost:8501, a terminal in the clone, the green CI run of the release, and `ai-service/evals/results/` on GitHub.
 4. Hide bookmarks, notifications and other tabs. Never show `.env`.
 5. Choose the lines marked **test model** or **real model**, whichever is true. Say 15 of 15 for no model: that number comes from scripted answers.
+6. For a **real model**, put the key in the clone's `.env` before step 1 and check the provider's usage page. Starting an empty stack, starting the demo account over and the plans of this script take about eight requests, and a free Groq account had 100 a day on 2026-12-28. If the plan's details do not say that the model arranged the week, use the test-model lines or record another day.
 
 ## Script
 

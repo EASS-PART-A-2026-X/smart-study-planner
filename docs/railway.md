@@ -1,6 +1,6 @@
 # Hosting on Railway
 
-How to put the three services on Railway. **Nothing is deployed yet.** The images were rehearsed on one computer (see [What was checked](#what-was-checked)), not on Railway itself. Railway's limits below were read in its documentation on 2026-12-23 and can change.
+How to put the three services on Railway. **Nothing is deployed yet.** The images were rehearsed on one computer (see [What was checked](#what-was-checked)), not on Railway itself. Railway's limits below were read in its documentation on 2026-12-28 and can change.
 
 ```
 browser --https/wss--> frontend (public) --private network--> backend (volume) --private network--> ai-service
@@ -23,8 +23,8 @@ It is **not free without limits**:
 
 - When the credit runs out, the services stop. After the trial they stay stopped until the account moves to Free or a paid plan and they are deployed again.
 - Railway deletes a trial account's volumes 30 days after its credit expires.
-- An account that Railway cannot verify through GitHub gets a limited trial, with restricted outbound network. The app itself does not need outbound network, but a hosted AI model does.
-- On Free, the first request to a sleeping service can fail with 502 or take longer than the 2 seconds this app waits for a connection. The page then shows an error, and a second try should work.
+- An account that Railway cannot verify through GitHub gets a limited trial, with [restricted outbound network](https://docs.railway.com/pricing/free-plan). The check is automatic and Railway does not answer requests about it. The app itself does not need outbound network, but a hosted AI model such as Groq does.
+- On Free, a service [sleeps](https://docs.railway.com/deployments/serverless) when it has sent nothing for 5 to 10 minutes, and a request wakes it, also one from another service. The first request can fail with 502 or take longer than the 2 seconds this app waits for a connection. The page then shows an error, and a second try should work. Healthchecks do not keep such a service awake.
 
 ## Settings
 
@@ -52,6 +52,26 @@ The variables, with placeholder values, are in [`deploy/railway.env.example`](..
 - **WebSocket:** Streamlit needs one, and [Railway supports it](https://docs.railway.com/networking/public-networking/specs-and-limits) over HTTP/1.1. The proxy always sends `X-Forwarded-Proto: https`, which is what makes the login cookie `Secure`. Streamlit's origin check stays on: a page from the same address is accepted and another site gets 403. Do not turn off `enableCORS` or `enableXsrfProtection`. If the page stays blank, compare the `Origin` and `Host` headers first.
 - **No demo account.** Only Docker Compose creates it. Never run `scripts/demo_data.py` against the public site: its password is in this repository.
 
+## A real model, or not
+
+The site can be published without a model. This is a decision for the owner:
+
+| | `AI_MODEL=test` | `AI_MODEL=groq:openai/gpt-oss-120b` |
+|---|---|---|
+| Weekly plans | made by the planning rules | the model arranges the week, and the rules check it |
+| Importing tasks, describing a change | says that the feature is not available here yet | works, with a preview to confirm |
+| Key | none | `GROQ_API_KEY`, on `ai-service` only |
+| What leaves the site | nothing | titles, courses, dates, notes and pasted text go to Groq |
+| Limit | none | shared by all visitors |
+
+With a real model:
+
+- **The quota is shared, and anyone can use it up.** A free Groq account had 100 requests a day and 8,000 tokens a minute for this model on 2026-12-28. The limit belongs to the [organization, not to the key](https://console.groq.com/docs/rate-limits), so a second key adds nothing, and work on your computer uses the same quota. A plan takes about two requests, an import or a change usually one. Sign-up is open and there is no limit per user.
+- **At the limit** plans are made by the rules, and the other two features do not work until the limit resets. Saved data stays.
+- **How good it is:** 11 of 15 cases fully right in one run on synthetic texts, where simple word searches got 3 ([results](../ai-service/evals/results/2026-12-28-groq-openai-gpt-oss-120b.md)). The instructions were changed after that run and the full set was not run again. The model can miss an item without saying so, which is why nothing is saved without a preview.
+- **The key:** the owner types it into Railway's page, on `ai-service` only, and then chooses **Seal** in the variable's 3-dot menu. The service still gets a [sealed value](https://docs.railway.com/variables#sealed-variables), but nobody can read it again in Railway, and it cannot be unsealed. Use a separate key for the site, so that it can be deleted without touching the others.
+- **To switch it off,** set `AI_MODEL=test` and deploy the change. The data is not affected.
+
 ## Before publishing
 
 On this computer, with Docker running (under a minute after the build):
@@ -67,7 +87,8 @@ Then, in Railway:
 - [ ] CI on `main` is green.
 - [ ] `backend` and `ai-service` have no public domain and no TCP proxy.
 - [ ] The volume is on `backend`, at `/app/data`.
-- [ ] No variable still holds a placeholder.
+- [ ] No variable still holds a placeholder, and the staged changes were deployed: Railway [applies variables only then](https://docs.railway.com/variables).
+- [ ] With a real model: the key is only on `ai-service`, and sealed.
 - [ ] No payment method was added, unless that was a decision.
 
 ## After publishing
@@ -85,6 +106,8 @@ The second line signs up a few throwaway accounts (`e2e-...@example.com`) with m
 - [ ] Build a plan, then redeploy `backend`: the plan is still there. A short break is expected, because a volume allows only one running copy.
 - [ ] `demo@example.com` cannot log in.
 - [ ] Open the address on a phone, on mobile data.
+- [ ] With a real model, and made-up text only: import one task, describe one change, and build a plan whose details say `The AI model arranged this week`. This takes about four requests. A passed healthcheck does not show that the key works.
+- [ ] With a real model: the log of `ai-service` has no `provider: status=` line.
 - [ ] After a day, compare the usage page with the estimate below, and try a manual backup. Railway allows [10 per volume, up to half its size](https://docs.railway.com/volumes/backups#volume-backup-limits); its pages do not say whether Trial and Free include them.
 
 **Roll back:** in the service's Deployments tab, choose the previous deployment. Railway keeps its image for 24 hours on Trial and Free; after that, redeploy the older commit. Rolling back code does not change the data.
@@ -93,9 +116,9 @@ The second line signs up a few throwaway accounts (`e2e-...@example.com`) with m
 
 | | State | Blocks publishing? |
 |---|---|---|
-| Railway account, connected to GitHub | does not exist; the owner opens it | yes |
+| Railway account, connected to GitHub | does not exist; the owner opens it and accepts the terms | yes |
 | Sign-up is open to anyone, with no limit on login attempts, email check, password reset or account deletion | known limits | a decision: fine for a course demo with made-up data, not for real users |
-| Hosted AI model | no key; `AI_MODEL=test` | no: plans are built by the rules, but importing tasks and changing the free time in your own words show an error |
+| Hosted AI model | works locally with a free Groq key; never tried from Railway | no, but a decision: see [A real model, or not](#a-real-model-or-not) |
 | PostHog analytics | not written, no key | no, but the lecturer asked for it |
 | Backups | manual only | no, but data can be lost |
 
@@ -109,7 +132,7 @@ Measured on 2026-12-23 with Docker, with 512 MB and 1 CPU for each service and n
 | backend | 102 MB | 268 MB |
 | ai-service | 87 MB | 125 MB |
 
-"Highest" covers 100 people signing up at once, 20 users building plans with 10 open browsers, and 5 PDF files of 4.7 MB at once. With the client of a hosted model loaded, the AI service reached 118 MB; no real model was called.
+"Highest" covers 100 people signing up at once, 20 users building plans with 10 open browsers, and 5 PDF files of 4.7 MB at once. With the client of a hosted model loaded, the AI service reached 118 MB; no real model was called in these measurements. On 2026-12-28, with Groq's package added, the AI service held 92 MB after a few plans by the rules.
 
 The first run of this test killed the backend at 20 logins at once. Password hashing now takes turns and gives its memory back.
 
@@ -130,4 +153,11 @@ On one computer, with [`deploy/compose.hosted.yml`](../deploy/compose.hosted.yml
 
 `scripts/check_hosted.py --rehearsal` repeats what can be automated, here and in CI on every pull request: the root-owned volume, `PORT`, 0.5 GB, only the frontend published, the API hidden, the origin checks, no demo account, and data that survives replacing every container.
 
-This is **local readiness, not a verified deployment**. **Not checked:** Railway's own builder, proxy, network and volume; waking from sleep; the real cost. A real AI model was never called.
+**With a real model,** on 2026-12-28, through the three services on this computer and not in this rehearsal: importing a task and describing a change in a browser, in English and Hebrew, on a desktop and at a phone's width, and a plan arranged by the model, in English on a desktop. All with `groq:openai/gpt-oss-120b` and made-up data.
+
+This is **local readiness, not a verified deployment**. **Not checked:**
+
+- Railway's own builder, proxy, private network and volume, waking from sleep, and the real cost.
+- Groq from Railway: whether the key arrives, and whether the outbound network allows it.
+- Several people using a real model at once, and what the AI service needs in memory then.
+- The site on a real phone. A phone's width was checked in a desktop browser.

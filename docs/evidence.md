@@ -1,6 +1,6 @@
 # EX3 evidence
 
-Every official requirement, where to check it, and what is still missing. Checked on 2026-12-23; the AI rows on 2026-12-28.
+Every official requirement, where to check it, and what is still missing. Checked on 2026-12-23; the AI rows and the settings on 2026-12-28.
 
 Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/9c605f8/guides/assignments-and-rules.md) (last changed 2026-12-14), [submission evidence](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/guides/submission-evidence.md) and [final demos](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/lectures/11-13-clinics-and-demos.md).
 
@@ -19,14 +19,14 @@ Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-202
 | AI evaluation dataset with dated results | [15 cases](../README.md#evaluation), the [baseline of 2026-12-23](../ai-service/evals/results/2026-12-23-baseline.md) and [`groq:openai/gpt-oss-120b` on 2026-12-28](../ai-service/evals/results/2026-12-28-groq-openai-gpt-oss-120b.md) | done: the model got 11 of 15 in one run, the baseline 3 |
 | Short runbook: setup, failure drills, restart, reset, roll back, restore | [Runbook](../README.md#runbook) | done |
 | Separate instructions for a real model | [Run with a real model](../README.md#run-with-a-real-model-optional) | done: used with a Groq key on 2026-12-28, through the site too |
-| `.env.example` lists every setting; no secrets in Git | `.env.example`; `.env` is ignored | done |
+| `.env.example` lists every setting; no secrets in Git | [`.env.example`](../.env.example), and [`railway.env.example`](../deploy/railway.env.example) for hosting; `.env` is ignored | done |
 | AI-use note | [AI-use note](../README.md#ai-use-note) | **a draft**: the student has not confirmed or completed it |
 | Three merged pull requests in projects with more than 10,000 stars | [Open-source contributions](../README.md#open-source-contributions) | **2 of 3** |
 | Recorded demo, about five minutes, narrated in English by the student | the [script](demo-script.md) is ready | **not recorded** |
 | `v1.0.0` on a commit with green CI, started from a clean clone of the tag | | **not tagged** |
 | Live demo and individual discussion | the same script | on 2027-01-11 |
 
-A public site and PostHog analytics were announced by the lecturer, but are not in the course repository: the official page calls cloud hosting optional, and a search on 2026-12-23 found no mention of PostHog. Neither exists yet.
+A public site and PostHog analytics were announced by the lecturer, but are not in the course repository: the official page calls cloud hosting optional, and a search on 2026-12-23 found no mention of PostHog. Neither exists yet: [Hosting on Railway](railway.md) says what was checked on one computer, what only a real deployment can show, and what the owner has to decide.
 
 ## What each check does not prove
 
