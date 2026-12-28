@@ -28,6 +28,7 @@ from pydantic_evals.reporting import EvaluationReport
 from app import main
 from app.agent import MODEL, plan_agent
 from app.changes import change_agent
+from app.provider import connected
 from app.reader import reader_agent
 from app.schemas import ChangeRequest, ExtractRequest, PlanRequest
 from evals import baseline
@@ -84,8 +85,9 @@ def run(
         started = True
         agent, route, request = ROUTES[inputs.endpoint]
         asked = baseline.MODELS[inputs.endpoint] if model == "test" else model
-        with agent.override(model=Counted(asked)):
-            result = await route(request.model_validate(inputs.body))
+        async with connected(asked) as connection:
+            with agent.override(model=Counted(connection)):
+                result = await route(request.model_validate(inputs.body))
         return result.model_dump(mode="json")
 
     return load_dataset(held_out).evaluate_sync(

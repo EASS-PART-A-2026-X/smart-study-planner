@@ -151,6 +151,8 @@ Without the `chown` line the file belongs to root, the backend can only read it,
 | The AI service's answer breaks the contract | 502 | `Couldn't use the new plan. Your previous plan is kept.` | nobody: the same answer would come back |
 | The model is slow, over its budget, unreachable, or breaks the rules | 200 | a plan made by code; its details say `The plan was calculated by the planning rules, because ...` | the agent, at most twice, only for a broken rule |
 | No model or no key is set up, and a text has to be read | 503, `AI is not set up` | `This feature isn't available here yet. The problem is not in your text, and nothing was saved. For now, you can fill in the details by hand.` | nobody: it would not help |
+| The model's usage limit is reached, and a text has to be read | 503, `AI usage limit reached` | `The AI usage limit has been reached for now. The problem is not in your text, and nothing was saved. You can try again later, or fill in the details by hand.` | nobody: it would not help before the limit resets |
+| The model's usage limit is reached, and a plan is made | 200 | a plan made by code, with `The AI usage limit has been reached for now, so the planning rules made it.` | nobody, as above |
 | The AI service or its model does not answer, and a text has to be read | 503 | `Reading texts isn't working right now. The problem is not in your text, and nothing was saved. Try again in a few minutes.` | the backend, 3 tries in all, if the service itself did not answer |
 | The model finds nothing reliable in a text to import | 502 | `Couldn't find reliable details in this text. Nothing was saved. Try a shorter part of it, or add the tasks by hand.` | the agent, as above |
 | The backend is stopped | none | `Cannot reach the server. Check that it is running, then try again.` | nobody: the next click tries again |
@@ -199,7 +201,7 @@ or hit account limits. Keep the default `AI_MODEL=test` for offline tests.
 
 One plan uses at most 5 requests and 20,000 tokens, and stops after 25 seconds (`AI_TIMEOUT_SECONDS`). The model is sent the titles, courses, dates, note and pasted text, so use made-up data with a provider that may keep it. One real model was measured, `groq:openai/gpt-oss-120b`: see [Evaluation](#evaluation).
 
-On 2026-12-28 a free Groq key allowed 100 requests a day and 8,000 tokens a minute for this model. An import or a change takes one request, sometimes two or three, and a plan takes two. Starting the stack with an empty volume also uses about two, for the demo account's plan. After the limit, importing says that it is not working right now, and plans are made by the planning rules.
+On 2026-12-28 a free Groq key allowed 100 requests a day and 8,000 tokens a minute for this model. An import or a change takes one request, sometimes two or three, and a plan takes two. Starting the stack with an empty volume also uses about two, for the demo account's plan. After the limit, importing and describing a change say that the AI usage limit has been reached, and plans are made by the planning rules. The first refusal is final: it is not repeated and not waited for. No time is promised, because the app does not know when the limit resets.
 
 ### Troubleshooting
 
@@ -210,7 +212,8 @@ On 2026-12-28 a free Groq key allowed 100 requests a day and 8,000 tokens a minu
 | The code changed, the page did not | the old image is still used | `docker compose up --build --wait` |
 | Logging in answers `500` after a restore; the log says `attempt to write a readonly database` | the restored file belongs to root | run the `chown` line above |
 | Import and "Describe a change" never find anything | `AI_MODEL` is `test` | that is expected; see the real-model run |
-| Every plan says it was made by the rules, because `the AI model could not be reached` | the provider did not answer, or its limit is used up | `docker compose logs ai-service` shows the provider's status and code, such as `status=429 code=rate_limit_exceeded`: wait, then try again |
+| Every plan says it was made by the rules, because `the AI model could not be reached` | the provider did not answer | `docker compose logs ai-service` shows the provider's status and code, if it gave one |
+| A message says that the AI usage limit has been reached | the provider refuses until its limit resets | the same log shows `status=429`, the provider's code and `retry_after`, the seconds it asked to wait: try again after that, or see the usage page of the provider |
 | Anything else | | `docker compose ps -a`, then `docker compose logs <service>` |
 
 ## Accounts
@@ -338,7 +341,7 @@ text or PDF -> backend --POST /extract--> ai-service (the model points at quotes
 - `exists_in` lists the courses where a similar task (the same title, or the same type on the same day) is already saved, so a duplicate is noticed once the user picks the course.
 - `POST /import/confirm` checks for duplicates again and refuses the whole list with `409` and their places, unless such an item has `duplicate_ok: true`. This also makes it safe to save again after a lost answer.
 - When the text moves the date of an existing task, the suggestion has that `task`, and confirming changes only its date.
-- A model that failed is an error, never an empty list, which would look like "no tasks in this text". `503 {"detail": "AI is not set up"}` means that there is no model or key, `503 {"detail": "AI service unavailable"}` that it did not answer, and only `502` that the text gave no reliable answer.
+- A model that failed is an error, never an empty list, which would look like "no tasks in this text". `503 {"detail": "AI is not set up"}` means that there is no model or key, `503 {"detail": "AI usage limit reached"}` that its provider refuses for now, `503 {"detail": "AI service unavailable"}` that it did not answer, and only `502` that the text gave no reliable answer.
 - A PDF can have up to 5 MB and 60 pages. Its text is read in memory with PDFium, which keeps Hebrew and numbers in reading order; the file is never stored. A scanned PDF has no text and is refused with that reason.
 
 ### Changing the free time in your own words
@@ -539,6 +542,8 @@ uv run ruff check .
 
 `e2e/test_change.py` changes the free time in words, in both languages and at a phone's width. `e2e/private_stack.py` starts a frontend and a backend with an empty temporary database for it, and a small server in place of the AI service, because the test model understands nothing. So it also runs alone, with nothing started: `uv run pytest e2e/test_change.py --browser-channel chrome`. How well a real model understands a text is not covered.
 
+`e2e/test_limit.py` reaches the model's usage limit and recovers from it, in both languages and at both widths. The AI service is the real one here, with Groq's client; a small server on this computer answers in place of Groq.
+
 `e2e/test_phone.py` opens every screen and window at 360, 390 and 430 px, in both languages, and fails when something is cut, scrolls sideways or has a main button under 44 px. It uses Chromium at a phone's size: Safari and a real phone are not covered.
 
 Start the backend and the frontend as above, then from `frontend/`:
@@ -642,7 +647,7 @@ A proposal that breaks a rule goes back to the model with the reasons, at most t
 |---|---|
 | `source: "model"` | the model's week was accepted |
 | `source: "baseline"`, no `fallback_reason` | nothing to arrange this week, so the model was not called |
-| `source: "baseline"`, `fallback_reason` | there was a week to arrange, but no usable answer from a model, so the baseline was used: `invalid_output`, `budget_exceeded` (5 agent steps, 5 tool calls, 20,000 tokens), `timeout`, `provider_error`, or `not_configured` (no model ran: there is no key, the provider refused it, or the model is unknown) |
+| `source: "baseline"`, `fallback_reason` | there was a week to arrange, but no usable answer from a model, so the baseline was used: `invalid_output`, `budget_exceeded` (5 agent steps, 5 tool calls, 20,000 tokens), `timeout`, `provider_error`, `limit_reached` (the provider's usage limit), or `not_configured` (no model ran: there is no key, the provider refused it, or the model is unknown) |
 
 A failing model never fails the request: the caller always gets a valid plan, labelled honestly. Logs record the reason and the usage counters, never the user's tasks or note.
 

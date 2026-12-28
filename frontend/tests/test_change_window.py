@@ -296,6 +296,22 @@ def test_a_failure_keeps_the_text(backend, answer, words, technical):  # noqa: F
     assert not saved.called
 
 
+def test_a_used_up_limit_promises_no_time_and_keeps_the_text(backend):  # noqa: F811
+    backend.post("/constraints/suggest").mock(
+        return_value=httpx.Response(503, json={"detail": "AI usage limit reached"})
+    )
+    saved = saves(backend)
+
+    at = read(backend)
+
+    assert not saved.called
+    assert at.info[0].value.startswith("The AI usage limit has been reached for now.")
+    assert "minute" not in at.info[0].value  # nobody knows when it ends
+    assert not at.error
+    assert "Technical details" not in [e.label for e in at.expander]
+    assert at.text_area(key="change-text").value == TEXT
+
+
 def test_without_a_model_the_text_is_kept_and_not_blamed(backend):  # noqa: F811
     backend.post("/constraints/suggest").mock(
         return_value=httpx.Response(503, json={"detail": "AI is not set up"})

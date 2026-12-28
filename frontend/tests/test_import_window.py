@@ -389,6 +389,21 @@ def test_a_failed_reading_keeps_the_text(
     assert at.text_area(key="import-text").value == "the announcement"
 
 
+def test_a_used_up_limit_promises_no_time_and_keeps_the_text(backend):  # noqa: F811
+    backend.post("/import/text").mock(
+        return_value=httpx.Response(503, json={"detail": "AI usage limit reached"})
+    )
+    at = opened(backend)
+    at.text_area(key="import-text").input("the announcement")
+    at.button(key="import-find").click().run()
+
+    assert at.info[0].value.startswith("The AI usage limit has been reached for now.")
+    assert "minute" not in at.info[0].value  # nobody knows when it ends
+    assert not at.error
+    assert "Technical details" not in [e.label for e in at.expander]
+    assert at.text_area(key="import-text").value == "the announcement"
+
+
 def test_without_a_model_the_text_is_kept_and_not_blamed(backend):  # noqa: F811
     backend.post("/import/text").mock(
         return_value=httpx.Response(503, json={"detail": "AI is not set up"})

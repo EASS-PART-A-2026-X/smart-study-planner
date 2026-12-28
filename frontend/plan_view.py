@@ -117,13 +117,14 @@ def build() -> None:
     """Ask for a new plan. A failure says what it means and keeps the saved plan."""
     try:
         with st.spinner(t("plan_building")):
-            account.backend().build_plan()
+            plan = account.backend().build_plan()
     except api.NotLoggedIn:
         account.end_session("session_ended")
     except api.BackendError as exc:
         dialogs.show_ai_error(exc, "plan_failed", "plan_failed_bad")
     else:
-        dialogs.notify(t("plan_built"))
+        limit = plan["fallback_reason"] == "limit_reached"
+        dialogs.notify(t("plan_built_limit" if limit else "plan_built"))
 
 
 def source_line(plan: api.Plan) -> str:

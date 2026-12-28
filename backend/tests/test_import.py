@@ -205,6 +205,18 @@ def test_no_model_has_its_own_answer_and_is_not_tried_again(client, fake_ai):  #
     assert client.get("/tasks").json() == []
 
 
+def test_a_used_up_limit_has_its_own_answer_and_changes_nothing(client, fake_ai):  # noqa: F811
+    client.post("/courses", json={"name": "Algorithms"})
+    calls = fake_ai(finds(failure_reason="limit_reached"))
+
+    response = preview(client)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "AI usage limit reached"}
+    assert len(calls) == 1  # asking again would only use up more
+    assert client.get("/tasks").json() == []
+
+
 def test_a_long_text_says_it_was_partly_read(client, fake_ai):  # noqa: F811
     fake_ai(finds(partly_read=True))
 

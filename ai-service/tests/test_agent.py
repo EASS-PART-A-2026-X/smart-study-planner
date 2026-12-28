@@ -4,7 +4,12 @@ import logging
 from types import SimpleNamespace
 
 import pytest
-from pydantic_ai import ModelAPIError, ModelHTTPError, UserError
+from pydantic_ai import (
+    ModelAPIError,
+    ModelHTTPError,
+    ModelQuotaExceededError,
+    UserError,
+)
 from pydantic_ai.messages import (
     ModelMessage,
     ModelResponse,
@@ -303,7 +308,8 @@ def test_a_slow_model_times_out(client, monkeypatch):
     ("error", "reason"),
     [
         (ModelHTTPError(500, "model"), "provider_error"),
-        (ModelHTTPError(429, "model"), "provider_error"),
+        (ModelHTTPError(429, "model"), "limit_reached"),
+        (ModelQuotaExceededError("model", "no credit left"), "limit_reached"),
         (ModelAPIError("model", "unreachable"), "provider_error"),
         (UserError("set an API key"), "not_configured"),
         (ModelHTTPError(401, "model"), "not_configured"),  # a wrong key
