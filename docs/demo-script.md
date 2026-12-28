@@ -73,7 +73,7 @@ The steps on the site and in the terminal were run in this order on 2026-12-23, 
 
 **Test model:**
 
-> This result is from December 23rd. It's a baseline of simple word searches, with no AI: three of fifteen fully right. It's the score a real model has to beat. I haven't measured a real model, and that is the main limitation. Without one, importing tasks from text doesn't work.
+> This result is from December 23rd. It's a baseline of simple word searches, with no AI: three of fifteen fully right. It's the score a real model has to beat. On December 28th a real model, gpt-oss-120b on Groq, got eleven of fifteen. In this demo I'm using the test model, and without a real one, importing tasks from text doesn't work.
 
 **Real model:** read the date, the model and the score from the saved results file, then one case it got wrong.
 

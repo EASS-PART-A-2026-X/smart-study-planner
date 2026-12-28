@@ -42,6 +42,11 @@ STATED_DATE = re.compile(
 )
 STATED_TIME = re.compile(
     r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\b\d{1,2}\s?[ap]\.?m\b"
+    # Hours in words, as people say them: "eight in the evening", "שמונה בערב".
+    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+    r"(?: o'clock| in the (?:morning|afternoon|evening)| at night)\b"
+    r"|(?:אחת|שתיים|שתים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|עשרה)(?: וחצי| ורבע)?"
+    r" (?:בבוקר|בצהריים|אחר הצהריים|אחרי הצהריים|בערב|בלילה)\b"
     r"|\bat (?:noon|midnight)\b|\bבשעה\b|\bב?(?:חצות|צהריים)\b",
     re.IGNORECASE,
 )

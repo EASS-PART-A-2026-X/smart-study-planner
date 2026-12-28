@@ -302,6 +302,23 @@ def test_a_text_becomes_tasks_once_and_only_when_confirmed(new_user, model, lang
     assert len(user.saved()) == 3
 
 
+@pytest.mark.parametrize("language", ["en", "he"])
+def test_a_date_that_was_not_read_is_pointed_out(new_user, model, language):
+    user = new_user(language)
+    model.items = [
+        no_course_quiz()
+        | {"date": None, "time": None, "flags": ["check_date", "check_time"]}
+    ]
+    user.read_text()
+    row = user.field(0, "item")
+    for words in {
+        "en": ["the text mentions a date", "the text mentions a time"],
+        "he": ["בטקסט מופיע תאריך", "בטקסט מופיעה שעה"],
+    }[language]:
+        expect(row.get_by_text(words)).to_be_visible()
+    assert user.saved() == []
+
+
 def test_a_task_saved_meanwhile_is_not_added_twice(new_user, model):
     user = new_user()
     course = user.courses["Algorithms"]

@@ -1,6 +1,6 @@
 # EX3 evidence
 
-Every official requirement, where to check it, and what is still missing. Checked on 2026-12-23.
+Every official requirement, where to check it, and what is still missing. Checked on 2026-12-23; the AI rows on 2026-12-28.
 
 Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/9c605f8/guides/assignments-and-rules.md) (last changed 2026-12-14), [submission evidence](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/guides/submission-evidence.md) and [final demos](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/lectures/11-13-clinics-and-demos.md).
 
@@ -16,9 +16,9 @@ Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-202
 | Automated tests, with no paid calls and no key | `uv run pytest` in each service | done |
 | Failure tests | `scripts/check_stack.py` stops the AI service: a new plan gets `503`, the saved plan and the tasks keep working | done |
 | Basic CI | [`ci.yml`](../.github/workflows/ci.yml): Ruff, pytest, the whole stack and the browser tests | done |
-| AI evaluation dataset with dated results | [15 cases](../README.md#evaluation) and the [baseline of 2026-12-23](../ai-service/evals/results/2026-12-23-baseline.md) | the dataset and an offline baseline are done; **no real model was measured** |
+| AI evaluation dataset with dated results | [15 cases](../README.md#evaluation), the [baseline of 2026-12-23](../ai-service/evals/results/2026-12-23-baseline.md) and [`groq:openai/gpt-oss-120b` on 2026-12-28](../ai-service/evals/results/2026-12-28-groq-openai-gpt-oss-120b.md) | done: the model got 11 of 15 in one run, the baseline 3 |
 | Short runbook: setup, failure drills, restart, reset, roll back, restore | [Runbook](../README.md#runbook) | done |
-| Separate instructions for a real model | [Run with a real model](../README.md#run-with-a-real-model-optional) | written; **not tried with a real key** |
+| Separate instructions for a real model | [Run with a real model](../README.md#run-with-a-real-model-optional) | done: used with a Groq key on 2026-12-28, through the site too |
 | `.env.example` lists every setting; no secrets in Git | `.env.example`; `.env` is ignored | done |
 | AI-use note | [AI-use note](../README.md#ai-use-note) | **a draft**: the student has not confirmed or completed it |
 | Three merged pull requests in projects with more than 10,000 stars | [Open-source contributions](../README.md#open-source-contributions) | **2 of 3** |
@@ -33,6 +33,7 @@ A public site and PostHog analytics were announced by the lecturer, but are not 
 - **Green tests** use a test model or fixed answers. They show that the services work together and that bad answers are refused, not that a model's answers are good.
 - **15 of 15 in `tests/test_evals.py`** comes from scripted answers. It shows that the cases can be solved, and is not a score.
 - **3 of 15** is the score of simple word searches, with no AI. It is what a real model has to beat.
+- **11 of 15** is one run of one model on short synthetic texts, before the last changes to its instructions. It does not show that the model is reliable: the same text can get a different answer.
 - **`/health`** shows that a service answers, not that data was kept. `check_stack.py` checks that by reading the plan back.
 
 ## Check a clean clone

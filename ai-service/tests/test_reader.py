@@ -113,6 +113,8 @@ STATED = [
     ("Exercise 4 is due tomorrow at noon.", ["check_date", "check_time"]),
     ("Exercise 4 is due on Sunday.", ["check_date"]),
     ("Exercise 4: 2027-01-10", ["check_date"]),
+    ("Exercise 4, Sunday, eight in the evening", ["check_date", "check_time"]),
+    ("תרגיל 4 ביום ראשון עד שמונה בערב", ["check_date", "check_time"]),
     ("Exercise 4: 10/1/27", ["check_date"]),
     ("תרגיל 4 להגשה עד 10.1.2027 בשעה 23:59.", ["check_date", "check_time"]),
     ("תרגיל 4 להגשה ב-10.1", ["check_date"]),
@@ -268,6 +270,39 @@ def test_a_provider_failure_is_not_an_empty_list(client):
     answer = extract(client, FunctionModel(fail))
 
     assert answer["failure_reason"] == "provider_error"
+
+
+def unreadable(code: str = "output_parse_failed") -> ModelHTTPError:
+    """Groq's answer when the model wrote something that is not an answer. It quotes
+    what the model wrote, and so the user's text."""
+    error = {"code": code, "failed_generation": "We need to report: מבחן"}
+    return ModelHTTPError(400, "some-model", {"error": error})
+
+
+@pytest.mark.parametrize(
+    ("errors", "items", "reason", "asked"),
+    [
+        ([unreadable()], 1, None, 2),
+        ([unreadable()] * 5, 0, "invalid_output", 2),
+        ([unreadable("other")] * 5, 0, "provider_error", 1),
+    ],
+)
+def test_an_unreadable_answer_is_asked_for_once_more(
+    client, caplog, errors, items, reason, asked
+):
+    left, calls = list(errors), []
+
+    def model(messages, info):
+        calls.append(messages)
+        if left:
+            raise left.pop()
+        return reply_with({"items": [EXAM]}, info)
+
+    answer = extract(client, FunctionModel(model))
+
+    assert (len(answer["items"]), answer["failure_reason"]) == (items, reason)
+    assert len(calls) == asked
+    assert "מבחן" not in caplog.text and "failed_generation" not in caplog.text
 
 
 @pytest.mark.parametrize(

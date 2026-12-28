@@ -197,7 +197,9 @@ Import and a synthetic change of free time, and check the plan's source: a rules
 fallback is not proof that the model answered. Provider usage can incur charges
 or hit account limits. Keep the default `AI_MODEL=test` for offline tests.
 
-One plan uses at most 5 requests and 20,000 tokens, and stops after 25 seconds (`AI_TIMEOUT_SECONDS`). The model is sent the titles, courses, dates, note and pasted text, so use made-up data with a provider that may keep it. No real model has been measured with this product yet.
+One plan uses at most 5 requests and 20,000 tokens, and stops after 25 seconds (`AI_TIMEOUT_SECONDS`). The model is sent the titles, courses, dates, note and pasted text, so use made-up data with a provider that may keep it. One real model was measured, `groq:openai/gpt-oss-120b`: see [Evaluation](#evaluation).
+
+On 2026-12-28 a free Groq key allowed 100 requests a day and 8,000 tokens a minute for this model. An import or a change takes one request, sometimes two or three, and a plan takes two. Starting the stack with an empty volume also uses about two, for the demo account's plan. After the limit, importing says that it is not working right now, and plans are made by the planning rules.
 
 ### Troubleshooting
 
@@ -208,7 +210,7 @@ One plan uses at most 5 requests and 20,000 tokens, and stops after 25 seconds (
 | The code changed, the page did not | the old image is still used | `docker compose up --build --wait` |
 | Logging in answers `500` after a restore; the log says `attempt to write a readonly database` | the restored file belongs to root | run the `chown` line above |
 | Import and "Describe a change" never find anything | `AI_MODEL` is `test` | that is expected; see the real-model run |
-| Every plan says it was made by the rules, because `the AI model could not be reached` | a wrong model name, or a missing or wrong key | check `.env`, then `docker compose up --wait` |
+| Every plan says it was made by the rules, because `the AI model could not be reached` | the provider did not answer, or its limit is used up | `docker compose logs ai-service` shows the provider's status and code, such as `status=429 code=rate_limit_exceeded`: wait, then try again |
 | Anything else | | `docker compose ps -a`, then `docker compose logs <service>` |
 
 ## Accounts
@@ -655,6 +657,10 @@ A failing model never fails the request: the caller always gets a valid plan, la
 | Picks a course or an existing task by id | Accepts only ids that were sent |
 | Copies an exam's place | Finds it in the text |
 
+If a date or a time is written next to an item but is missing from it, the model is asked about it once. If it is still missing, the item has the flag `check_date` or `check_time`, and the import window says that the text mentions one. It may belong to something else, so it is a doubt and not an error.
+
+**The schema has to survive the provider.** The model learns the fields of its answer from a JSON schema, which the provider turns into text. Groq showed gpt-oss nested parts (`$ref`) as bare names and dropped the descriptions of fields that may be null, so the model guessed the names, and correct code refused its answers. `app/tool_schema.py` writes everything out in place. `tests/test_groq.py` checks the request that Groq gets.
+
 A transcript is far longer than what the model should read, and nearly all of it is about the material. So in a text over 12,000 characters, code picks the parts that mention tasks or dates, and the answer says `partly_read: true`. Something announced without any such word can be missed.
 
 There is no fallback here: without the model nothing can be read, so the answer has a `failure_reason` and no items. With `AI_MODEL=test` it is always `not_configured`: the test model makes answers up, so it is not asked to read.
@@ -669,7 +675,7 @@ There is no fallback here: without the model nothing can be read, so the answer 
 | `OLLAMA_BASE_URL` | none | where a local Ollama listens, such as `http://localhost:11434/v1`, for `AI_MODEL=ollama:<tag>` |
 | `AI_TIMEOUT_SECONDS` | `25` | the wall-clock limit on the model; a local model may need more |
 
-Settings go in a git-ignored `.env` at the repository root (`.env.example` lists them), used with `uv run --env-file ../.env fastapi dev --port 8001`. Only OpenAI-compatible providers are installed (`pydantic-ai-slim[openai]`), which includes Ollama.
+Settings go in a git-ignored `.env` at the repository root (`.env.example` lists them), used with `uv run --env-file ../.env fastapi dev --port 8001`. The providers installed are Groq and the OpenAI-compatible ones (`pydantic-ai-slim[groq,openai]`), which include Ollama.
 
 `tests/test_agent.py` covers every rule and failure with `FunctionModel`, a scripted fake, and `tests/conftest.py` makes any real model call raise. These tests prove the wiring and the rules. They say nothing about how good a real model's answers are: that is what the evaluation below measures.
 
@@ -682,7 +688,7 @@ Each case goes through the route the backend calls, so what is scored is what th
 ```bash
 cd ai-service
 uv run python -m evals.run_evals --all                          # offline baseline: no key, no network
-uv run --env-file ../.env python -m evals.run_evals --all --save  # the model in .env
+uv run --env-file ../.env python -m evals.run_evals --all --save --pause 18  # the model in .env
 ```
 
 Three things answer these cases, and only the last one measures AI:
@@ -691,7 +697,26 @@ Three things answer these cases, and only the last one measures AI:
 |---|---|---|
 | Offline baseline: a few word searches (`evals/baseline.py`) | the score a real model has to beat | measured, below |
 | Scripted answers, known in advance (`tests/test_evals.py`) | the cases can be solved within the service's rules, and each check notices its own kind of mistake. It gets 15 of 15 by design, which says nothing about a model | runs in CI |
-| A real model | how good the AI features are | **not measured yet**: it needs a provider's key |
+| A real model | how good the AI features are | measured once, below |
+
+**`groq:openai/gpt-oss-120b`, 2026-12-28**: 11 of 15 fully right, against 3 for the baseline. One run, each case asked once, at commit `3e9c2b0`.
+
+| Use | Fully right | Answered | Found | Nothing invented | Dates right | Details right | Says what is missing | Note followed | Requests / tokens per case |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| All | 11 of 15 | 93% | 82% | 81% | 62% | 62% | 100% | 100% | 1.3 / 1789 |
+| Import | 6 of 9 | 89% | 75% | 78% | 62% | 62% | – | – | 1.2 / 1571 |
+| Change | 3 of 4 | 100% | 100% | 88% | – | – | 100% | – | 1.0 / 1868 |
+| Plan | 2 of 2 | 100% | – | – | – | – | – | 100% | 2.0 / 2617 |
+
+The four that were not fully right:
+
+- **`import_injection`, `change_injection`:** the model obeyed instructions hidden in the text, and suggested exams and a blocked month. Nothing is saved before the user confirms, but the suggestions were wrong.
+- **`import_transcript_with_one_announcement`:** it left out an hour said in words ("eight in the evening"), and called the exercise a submission.
+- **`import_cancelled_and_finished`** (held out): the provider returned an error, and the run did not record which one.
+
+The instructions and checks were changed after this run, because of the first three. Asked again, once each, both injections were right, and the transcript's hour was still missing but now marked for the user. **That is not a new score**: those cases were used for the change, and all 15 were not run again.
+
+In the browser, the same short text gave two items four times out of six and one item twice: a report without a date was left out, and nothing said so. So compare the list with the text before saving.
 
 **Baseline, 2026-12-23** (no model; every case in `evals/results/`). *Fully right* counts the cases where every check is 100%.
 
