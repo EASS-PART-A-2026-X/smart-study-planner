@@ -177,6 +177,26 @@ Without this, `AI_MODEL=test`: plans are made by the planning rules, and importi
 2. Run `docker compose up --wait`.
 3. Build a plan. Its details say whether the model made it or the rules did, and why.
 
+For Groq, the image includes the provider package. In the root `.env`, set:
+
+```dotenv
+AI_MODEL=groq:openai/gpt-oss-120b
+GROQ_API_KEY=your-private-key
+```
+
+Create the key yourself at <https://console.groq.com/keys>; do not paste it into a
+chat or commit it. Choose a model available to your account. After changing the
+provider dependency or updating the image, rebuild the AI service:
+
+```bash
+docker compose up --build --wait ai-service
+```
+
+A passed healthcheck only proves the service is running. Try a synthetic text in
+Import and a synthetic change of free time, and check the plan's source: a rules
+fallback is not proof that the model answered. Provider usage can incur charges
+or hit account limits. Keep the default `AI_MODEL=test` for offline tests.
+
 One plan uses at most 5 requests and 20,000 tokens, and stops after 25 seconds (`AI_TIMEOUT_SECONDS`). The model is sent the titles, courses, dates, note and pasted text, so use made-up data with a provider that may keep it. No real model has been measured with this product yet.
 
 ### Troubleshooting
