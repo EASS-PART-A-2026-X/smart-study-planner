@@ -47,6 +47,14 @@ st.html(
       button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {
         background: linear-gradient(180deg, #EBCF74, #D4AF37); border-color: #D4AF37;
         color: #3B2F0B; }
+      /* A quiet button has no space at its sides, so Streamlit's focus ring, also shown
+         when a window it opened closes, cuts its words. This one is drawn around them
+         without moving anything. Buttons with only an icon keep the round one. */
+      button[kind^="tertiary"]:is(:hover, :focus-visible, :active) { color: #8A6A00; }
+      button[kind^="tertiary"]:focus-visible:has(p) { position: relative; box-shadow: none; }
+      button[kind^="tertiary"]:focus-visible:has(p)::after {
+        content: ""; position: absolute; inset: .15rem -.6rem; border-radius: 99rem;
+        border: 2px solid #D4AF37; pointer-events: none; }
       [data-variant="segmented_control"][data-selected="true"],
       [data-variant="pills"][data-selected="true"] {
         color: #4F400F !important; background: #FBF1CF !important; }

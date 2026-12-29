@@ -195,3 +195,62 @@ def test_a_wide_screen_keeps_its_own_layout(page: Page, stack):
     calendar = widget(page, "cal-open").get_by_role("button").bounding_box()
     assert calendar["y"] - top > 40
     assert calendar["x"] > 640  # at the end of the line
+
+
+# How far the ring of the focused button is from its words, and from the screen's sides.
+RING = """button => {
+  const words = [...button.querySelectorAll('p')].filter(  // not those kept for a reader
+    p => p.closest('[data-testid=stMarkdownContainer]').clientWidth > 1);
+  const ring = getComputedStyle(button, '::after');
+  const own = getComputedStyle(button).boxShadow;
+  if (!words.length) return {icon: true, ring: own === 'none' ? ring.borderTopStyle : own};
+  const box = button.getBoundingClientRect();
+  const left = box.left + parseFloat(ring.left), right = box.right - parseFloat(ring.right);
+  const text = words.map(p => p.getBoundingClientRect());
+  return {icon: false, ring: ring.borderTopStyle,
+          words: Math.min(...text.map(t => Math.min(t.left - left, right - t.right))),
+          screen: Math.min(left, innerWidth - right)};
+}"""
+
+
+@pytest.mark.parametrize("language", ["en", "he"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_ring_of_a_quiet_button_never_cuts_its_words(
+    page: Page, stack, width, language, tmp_path
+):
+    log_in(page, stack, 390, language)
+    page.set_viewport_size({"width": width, "height": 900})
+    first, second = (0, 1) if language == "en" else (1, 0)
+    seen = {True: 0, False: 0}
+
+    def check() -> None:
+        page.wait_for_timeout(600)
+        quiet = page.locator("button[kind^=tertiary]").filter(visible=True)
+        for button in quiet.all():
+            button.focus()
+            page.keyboard.press("Shift+Tab")  # the ring is for the keyboard, so
+            page.keyboard.press("Tab")  # come back to the button with it
+            expect(button).to_be_focused()
+            found = button.evaluate(RING)
+            seen[found["icon"]] += 1
+            assert found["ring"] != "none", button.inner_text()
+            if not found["icon"]:
+                assert found["words"] >= 8, button.inner_text()
+                assert found["screen"] >= 0, button.inner_text()
+            box = button.bounding_box()
+            clip = {"x": max(0, box["x"] - 20), "y": max(0, box["y"] - 15)}
+            clip |= {"width": box["width"] + 40, "height": box["height"] + 30}
+            page.screenshot(path=tmp_path / f"{sum(seen.values()):02}.png", clip=clip)
+
+    check()
+    widget(page, "view").get_by_role("radio").nth(first).click()
+    expect(widget(page, "new-course")).to_be_visible()
+    check()
+    page.locator("[class*=st-key-course-settings] button").first.click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    widget(page, "page").get_by_role("radio").nth(second).click()
+    expect(page.locator(".plan-day")).to_have_count(7)
+    check()
+    assert seen[True] > 0 and seen[False] > 5

@@ -86,6 +86,8 @@ STYLE = """
       position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip-path: inset(50%); white-space: nowrap; }
 
+    [class*="st-key-today-log-"] button::after { inset: 0 !important; }  /* a round ring */
+
     /* Today: a task and its two buttons on one row. */
     .st-key-today-card { padding: .7rem .6rem; margin: 0; }
     .st-key-today-card > [data-testid="stLayoutWrapper"] > div { row-gap: 0; }
