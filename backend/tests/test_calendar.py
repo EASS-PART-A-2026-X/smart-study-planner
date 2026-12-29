@@ -66,9 +66,42 @@ def test_the_file_downloads_as_a_calendar(client):
     assert event["uid"].endswith("@smart-study-planner")
     assert event["summary"] == "Report (Automata)"
     assert event["description"] == "https://example.com/r\nTwo pages"
+    # The hour before it is due: with no length, a calendar draws only a thin line.
+    assert event.decoded("dtstart") == (SOON - timedelta(hours=1)).astimezone(UTC)
+    assert event.decoded("dtend") == SOON.astimezone(UTC)
+
+
+@pytest.mark.parametrize(
+    "kind", ["submission", "online_quiz", "homework", "project", "other"]
+)
+def test_work_takes_the_hour_that_ends_when_it_is_due(kind):
+    late = datetime(2027, 1, 5, 23, 59)
+    own = {"custom_type": "Lab report"} if kind == "other" else {}
+    task = make_task(type=kind, due_at=late, **own)
+
+    [event] = events(make_calendar([task], NAMES, late, JERUSALEM))
+
+    # In the calendar it stays on the day it is due.
+    assert event.decoded("dtstart") == datetime(2027, 1, 5, 20, 59, tzinfo=UTC)
+    assert event.decoded("dtend") == datetime(2027, 1, 5, 21, 59, tzinfo=UTC)
+    assert "description" not in event
+
+
+@pytest.mark.parametrize(
+    ("language", "note"),
+    [("en", "real length is not known"), ("he", "האורך האמיתי של המבחן לא ידוע")],
+)
+def test_an_exam_takes_the_hour_from_its_start_and_says_so(client, language, note):
+    assert client.patch("/auth/me", json={"language": language}).status_code == 200
+    add(client, "Final", type="exam", notes="Bring a calculator")
+
+    [event] = events(client.get("/calendar.ics").content)
+
     assert event.decoded("dtstart") == SOON.astimezone(UTC)
-    assert "dtend" not in event  # how long it takes is not known
-    assert "duration" not in event
+    assert event.decoded("dtend") == (SOON + timedelta(hours=1)).astimezone(UTC)
+    first, second = str(event["description"]).split("\n")
+    assert first == "Bring a calculator"
+    assert note in second
 
 
 def uids(client) -> dict[str, str]:
@@ -179,7 +212,7 @@ def test_user_text_cannot_break_out_of_its_field():
 
     [event] = events(content)  # still one event
     assert event["summary"] == f"{title} (Automata)"
-    assert event["description"] == notes
+    assert event["description"].startswith(f"{notes}\n")
     assert event["location"] == "Room 1, floor 2"
     assert all(len(line) <= 75 for line in content.split(b"\r\n"))  # RFC 5545
 
@@ -192,5 +225,5 @@ def test_invisible_control_characters_are_left_out():
     [event] = events(content)
     assert event["summary"] == "Quiz 2 (Automata)"
     assert event["location"] == "B5"
-    assert event["description"] == "a\nb"
+    assert event["description"].startswith("a\nb\n")
     assert not set(content) & (set(range(32)) - {10, 13})

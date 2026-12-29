@@ -357,7 +357,7 @@ The backend applies the changes itself and checks the result with the same rules
 `GET /calendar.ics` returns a file to import into Google Calendar, Outlook or Apple Calendar. It has the user's unfinished work that is still ahead: exams, submissions, online quizzes and projects. Homework is left out unless asked for: `?types=homework&types=exam` chooses types, and `?task_ids=3&task_ids=8` chooses exact tasks.
 
 - It is a copy made at that moment; the calendar does not follow later changes. Each task has its own random event id (`UID`), which stays when the task changes and is never given to another task, so a calendar app can match it when a newer file is imported.
-- An event is a moment, with no end time, because the app does not know how long an exam takes.
+- Every event is one hour long, because calendars draw an event with no length as a line too thin to read. For work to hand in, the hour ends when it is due. For an exam, it begins when the exam does, and the details say that the real length is not known.
 - Times are written in UTC, so each calendar shows them in its own time zone.
 
 ### The study plan

@@ -5,7 +5,7 @@ changes. Each event keeps the same UID, so an app can recognise it in a newer fi
 """
 
 import unicodedata
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -14,7 +14,7 @@ from sqlmodel import col, select
 
 from app import db
 from app.auth import CurrentUser
-from app.models import Task, TaskPublic, TaskType
+from app.models import Language, Task, TaskPublic, TaskType
 from app.queries import user_tasks
 
 # Homework is frequent and small, so it is left out unless asked for.
@@ -25,6 +25,13 @@ DEFAULT_TYPES = (
     TaskType.PROJECT,
     TaskType.OTHER,
 )
+
+# Calendars draw an event with no length as a line too thin to hold its title.
+EVENT_LENGTH = timedelta(hours=1)
+EXAM_LENGTH_NOTE = {
+    Language.ENGLISH.value: "Shown as one hour. The exam's real length is not known.",
+    Language.HEBREW.value: "מוצג כשעה אחת. האורך האמיתי של המבחן לא ידוע.",
+}
 
 router = APIRouter(tags=["calendar"])
 
@@ -46,6 +53,7 @@ def make_calendar(
     names: dict[int, str],
     now: datetime,
     zone: tzinfo | None = None,
+    language: str = Language.ENGLISH.value,
 ) -> bytes:
     """`names` is each task's calendar_id. It is not part of the API's tasks."""
     calendar = Calendar()
@@ -56,12 +64,17 @@ def make_calendar(
         event = Event()
         event.add("uid", f"{names[task.id]}@smart-study-planner")
         event.add("dtstamp", to_utc(now, zone))
-        # A moment with no end: the app does not know how long an exam takes.
-        event.add("dtstart", to_utc(task.due_at, zone))
+        # An exam starts at its time; other work has to be done by then.
+        due, is_exam = to_utc(task.due_at, zone), task.type == TaskType.EXAM
+        start = due if is_exam else due - EVENT_LENGTH
+        event.add("dtstart", start)
+        event.add("dtend", start + EVENT_LENGTH)
         event.add("summary", clean(f"{task.title} ({task.course.name})"))
         if task.location:
             event.add("location", clean(task.location))
-        if details := "\n".join(text for text in (task.link, task.notes) if text):
+        length_note = EXAM_LENGTH_NOTE[language] if is_exam else None
+        texts = (task.link, task.notes, length_note)
+        if details := "\n".join(text for text in texts if text):
             event.add("description", clean(details))
         event.add("transp", "TRANSPARENT")  # a deadline does not make you busy
         calendar.add_component(event)
@@ -101,7 +114,9 @@ def export_calendar(
     ids = [task.id for task in tasks]
     names = select(Task.id, Task.calendar_id).where(col(Task.id).in_(ids))
     return Response(
-        make_calendar(tasks, dict(session.exec(names).all()), now),
+        make_calendar(
+            tasks, dict(session.exec(names).all()), now, language=user.language
+        ),
         media_type="text/calendar",
         headers={"Content-Disposition": 'attachment; filename="study-planner.ics"'},
     )
