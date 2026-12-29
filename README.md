@@ -822,19 +822,14 @@ To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` p
 
 ## AI-use note
 
-I used Claude Code and OpenAI Codex to help investigate bugs and work on fixes and tests. For my open-source contributions, I reproduced the bugs, ran the relevant tests locally, and checked that the fixes worked.
+**The product.** I used Claude Code to build Smart Study Planner and ChatGPT and Codex to review the work and help me with setup and deployment.
 
-> **The part about this product is still a draft.** The student wrote the paragraph above. They have not confirmed the rest of this note yet, and nothing below states what they reviewed or tested in the product themselves.
+I tested the site myself. I also set up Railway, connected the repository, and followed the deployment steps.
 
-**Tools for this product:** Claude (Claude Code); its commits are marked `Co-Authored-By: Claude`.
+I made decisions about how the site should look and work. I chose a simpler white-and-gold design and asked for clearer Hebrew labels.
 
-**Help received:** it drafted code, tests, Dockerfiles, Docker Compose, CI, the evaluation cases and the documentation, from the student's requirements and decisions.
+**Open-source contributions.** I used Claude Code and OpenAI Codex to help investigate bugs and work on fixes and tests. For my open-source contributions, I reproduced the bugs, ran the relevant tests locally, and checked that the fixes worked.
 
-**Checks the assistant ran:** the automated tests, the browser tests, the stack check and the clean-clone run described in this README. They show that the product behaves as described, not that the student reviewed it.
+**What Claude Code did in this repository:** it drafted code, tests, Dockerfiles, Docker Compose, CI, the evaluation cases and the documentation, from the student's requirements and decisions. Its commits are marked `Co-Authored-By: Claude`.
 
-**For the student to complete, in their own words, and only what is true:**
-
-- [ ] Which parts I reviewed, and how
-- [ ] What I ran and tested myself
-- [ ] What I changed or rejected in the assistant's work
-- [ ] Any other tool I used for the product
+**Checks Claude Code ran:** the automated tests, the browser tests, the stack check and the clean-clone run described in this README.
