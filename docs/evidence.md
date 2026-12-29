@@ -1,6 +1,6 @@
 # EX3 evidence
 
-Every official requirement, where to check it, and what is still missing. Checked on 2026-12-23; the AI rows and the settings on 2026-12-28.
+Every official requirement, where to check it, and what is still missing. Checked on 2026-12-23; the AI rows and the settings on 2026-12-28; the runbook and a clean clone on 2026-12-29.
 
 Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/9c605f8/guides/assignments-and-rules.md) (last changed 2026-12-14), [submission evidence](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/guides/submission-evidence.md) and [final demos](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/lectures/11-13-clinics-and-demos.md).
 
@@ -23,7 +23,7 @@ Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-202
 | AI-use note | [AI-use note](../README.md#ai-use-note) | done |
 | Three merged pull requests in projects with more than 10,000 stars | [Open-source contributions](../README.md#open-source-contributions) | done: 3 of 3 |
 | Recorded demo, about five minutes, narrated in English by the student | the [script](demo-script.md) is ready | **not recorded** |
-| `v1.0.0` on a commit with green CI, started from a clean clone of the tag | | **not tagged** |
+| `v1.0.0` on a commit with green CI, started from a clean clone of the tag | rehearsed on 2026-12-29 on a clean clone of `53a0f0b`, with green CI: `check_stack.py`, the whole [demo script](demo-script.md), backup, restore, roll back and reset | **`v1.0.0` is not tagged** |
 | Live demo and individual discussion | the same script | on 2027-01-11 |
 
 A public site and PostHog analytics were announced by the lecturer, but are not in the course repository: the official page calls cloud hosting optional, and a search on 2026-12-23 found no mention of PostHog. The [public site](https://smartstudyplanner.up.railway.app/) is live on Railway, and `scripts/check_hosted.py` passed on it on 2026-12-29; [Hosting on Railway](railway.md#after-publishing) lists what else to check there. The backend can send [anonymous events](../README.md#anonymous-events) to PostHog. It is off until a key is set, and was not yet seen in a real PostHog project.

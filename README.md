@@ -90,7 +90,7 @@ docker compose -f deploy/compose.hosted.yml down                  # add --volume
 
 ## Runbook
 
-Every command here was run on 2026-12-23 on a clean clone, on Windows 11 with Docker Desktop, except the real-model run.
+Every command here was run on 2026-12-29 on a clean clone of `53a0f0b`, on Windows 11 with Docker Desktop, except the real-model run.
 
 ### Set up and run
 
@@ -120,7 +120,7 @@ The data is one SQLite file, `/app/data/app.db`, in the volume `planner-data`. O
 |---|---|---|
 | restart | `docker compose down`, then `docker compose up --wait` | kept |
 | reset | `docker compose down --volumes`, then `docker compose up --wait` | **deleted for good**; the demo account is created again |
-| roll back the code | `git switch --detach <tag>`, then `docker compose up --build --wait` | kept as it is: older code does not bring older data back |
+| roll back the code | `git switch --detach <tag>`, then `docker compose up --build --wait` | kept as it is: older code does not bring older data back. Versions before 2026-12-29 cannot read a task of the type **Other**, and answer `500` to that account's task list until a newer version runs again |
 
 **Back up.** The backend is stopped first, so that nothing is written during the copy:
 

@@ -2,7 +2,7 @@
 
 For the rehearsal on 2027-01-04, the recording and the live demo. It covers the five points the [course requires](https://github.com/EASS-PART-A-2026-X/lecture-notes/blob/main/guides/assignments-and-rules.md#ex3-recorded-demo-in-english-required) in about five and a half minutes. The student narrates it in their own voice: change any sentence that does not sound like you, and say only what is on the screen.
 
-The steps on the site and in the terminal were run in this order on 2026-12-23, with the test model. The release tag does not exist yet, and nobody has timed the narration: about 500 words is roughly four minutes of speech, plus the clicks.
+The steps on the site and in the terminal were run in this order on 2026-12-29, on a clean clone and with the test model. Run by a program they took under a minute, so most of the time is speech. The tag `v1.0.0` does not exist yet, and nobody has timed the narration: about 500 words is roughly four minutes of speech, plus the clicks.
 
 ## Before recording
 
@@ -26,7 +26,7 @@ The steps on the site and in the terminal were run in this order on 2026-12-23, 
 
 ### 2. A workflow that is really saved (0:50 to 2:10)
 
-**Do:** log in to the demo account. Click **Add a task or exam**. Type: **Homework**. Title: `Exercise 7: hypothesis tests`. Course: **Statistics**. Due date: six days from today. Estimated hours of work: 3. Click the gold button in the window. Refresh the page.
+**Do:** log in to the demo account. Click **Add a task or exam**. Course: **Statistics**. Type: **Homework**. Title: `Exercise 7: hypothesis tests`. Due date: six days from today. Estimated hours of work: 3. Click the gold button in the window. Refresh the page.
 
 > This is a demo account with made-up data. On top I see today: what the plan holds, and how much I studied. Below are my tasks by due date.
 >
@@ -56,7 +56,7 @@ The steps on the site and in the terminal were run in this order on 2026-12-23, 
 
 ### 4. Failure and recovery (3:20 to 4:20)
 
-**Do:** `docker compose stop ai-service`. On the plan page, under the same **Made** line, click **Plan the week again** and wait about 15 seconds.
+**Do:** `docker compose stop ai-service`. On the plan page, under the same **Made** line, click **Plan the week again** and wait about 15 seconds. The message appears above the button.
 
 > Now I'll break something on purpose, and stop the AI service. The backend tries three times and then gives up. The message says that a plan couldn't be created right now and that my previous plan is kept. It's still here, and my tasks still work.
 
