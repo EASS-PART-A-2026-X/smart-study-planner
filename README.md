@@ -259,7 +259,8 @@ Every task belongs to one course.
 |---|---|---|
 | `title` | yes | 1-200 characters |
 | `course_id` | yes | an existing course (see Courses); responses also include `course: {id, name}` |
-| `type` | yes | `exam`, `submission`, `online_quiz`, `homework`, `project` |
+| `type` | yes | `exam`, `submission`, `online_quiz`, `homework`, `project`, `other` |
+| `custom_type` | no, **only for `other`** | the user's own name for the type, up to 40 characters, such as `Lab report`; changing the type clears it |
 | `due_at` | yes | date and time, e.g. `2026-11-20T23:59`; stored as local time |
 | `estimated_hours` | no | greater than 0 |
 | `status` | no, **not for exams** | `todo` (default), `in_progress`, `done` |
@@ -269,6 +270,7 @@ Every task belongs to one course.
 
 An exam's `status` is never sent: it is `todo` until the exam's date and time pass, then `past` (past, not done: the date passing does not mean the exam was taken).
 Sending a field that does not fit the task's type returns `422`.
+The type **Other** has a field to write what it is, and that name is shown in place of the type.
 
 ## API
 
@@ -435,7 +437,7 @@ With `POSTHOG_KEY` set, the backend tells [PostHog](https://posthog.com) what th
 | Event | Sent after | What it says |
 |---|---|---|
 | `signed_up` | an account was created | nothing more |
-| `task_added` | a task or exam was added by hand | its type |
+| `task_added` | a task or exam was added by hand | its type; for a type the user named, only `other` |
 | `plan_built` | a plan was saved | made by the model or by the rules, and the fallback reason |
 | `import_confirmed` | imported items were saved | how many were added, and how many got a new date |
 | `timer_stopped` | the study timer was stopped | nothing more |
@@ -507,7 +509,7 @@ Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts unti
 
 **Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. A course that is missing can be added in the same window, next to the course field, and what was already filled in stays; a window opened from a course's card does not offer this, because it already has its course. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
 
-**Finding a task:** the search field above the list looks in titles and course names, in any language and any order of words, and ignores upper case and vowel points. **Filter** narrows by course and by type. They work together and in both views, the backend's order stays, and a search also shows completed items. While something is filtered, a line says how many are shown, and **Show everything** clears it all. Exporting to a calendar ignores the search and the filters.
+**Finding a task:** the search field above the list looks in titles, course names and the types that users named, in any language and any order of words, and ignores upper case and vowel points. **Filter** narrows by course and by type. They work together and in both views, the backend's order stays, and a search also shows completed items. While something is filtered, a line says how many are shown, and **Show everything** clears it all. Exporting to a calendar ignores the search and the filters.
 
 The chosen view and filters are saved to the account and return at the next login, also on another device. Nothing about them is stored in the browser, and the search text is not saved. If a course was deleted meanwhile, it leaves the filter.
 

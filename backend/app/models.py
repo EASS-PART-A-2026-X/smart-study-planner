@@ -20,6 +20,7 @@ class TaskType(StrEnum):
     ONLINE_QUIZ = "online_quiz"  # בוחן ממוחשב
     HOMEWORK = "homework"  # עבודת בית
     PROJECT = "project"  # פרויקט
+    OTHER = "other"  # the user may say what it is, in custom_type
 
 
 class Language(StrEnum):
@@ -135,6 +136,8 @@ class TaskBase(SQLModel):
     link: str | None = Field(default=None, min_length=1, max_length=2000)
     location: str | None = Field(default=None, min_length=1, max_length=200)
     notes: str | None = Field(default=None, max_length=2000)
+    # The user's own name for a type that is not in the list, such as "Lab report".
+    custom_type: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 class Task(TaskBase, table=True):
@@ -155,6 +158,8 @@ class TaskCreate(TaskBase):
 
     @model_validator(mode="after")
     def check_fields_match_type(self):
+        if self.type != TaskType.OTHER and self.custom_type is not None:
+            raise ValueError("only the type 'other' can have: custom_type")
         if self.type == TaskType.EXAM:
             sent = [name for name in NON_EXAM_FIELDS if getattr(self, name) is not None]
             if sent:
@@ -191,6 +196,7 @@ class TaskUpdate(SQLModel):
     link: str | None = Field(default=None, min_length=1, max_length=2000)
     location: str | None = Field(default=None, min_length=1, max_length=200)
     notes: str | None = Field(default=None, max_length=2000)
+    custom_type: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 def exam_status(due_at: datetime, now: datetime) -> TaskStatus:

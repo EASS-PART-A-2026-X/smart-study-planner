@@ -16,7 +16,7 @@ from labels import (
     is_link,
     plain,
     status_name,
-    type_name,
+    task_type_name,
     when,
 )
 from texts import duration, error_message, is_rtl, separator, study_time, t
@@ -75,7 +75,7 @@ def task_row(
     if task["status"] == "done":
         title = f"~~{title}~~"
     meta = [plain(task["course"]["name"])] if show_course else []
-    meta.append(type_name(task["type"]))
+    meta.append(plain(task_type_name(task)))
     if task["studied_minutes"]:
         meta.append(studied_of(task))
     # Three parts that CSS lays out: the title, a line under it, the date at the end.

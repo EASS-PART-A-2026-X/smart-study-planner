@@ -10,7 +10,7 @@ from pydantic_ai.models.test import TestModel
 
 from app.agent import NoModel
 from app.changes import change_agent
-from app.reader import parts_to_read, plain, reader_agent
+from app.reader import ExtractedItem, parts_to_read, plain, reader_agent
 from tests.test_agent import always, reply_with
 
 TEXT = """שלום לכולם,
@@ -412,3 +412,9 @@ def test_a_bad_request_is_422(client, fields):
     body = {"text": TEXT, "written_on": "2026-12-23"} | fields
 
     assert client.post("/extract", json=body).status_code == 422
+
+
+def test_the_model_is_not_offered_the_type_other():
+    """A user may choose it. The model was measured without it."""
+    offered = ExtractedItem.model_json_schema()["$defs"]["TaskType"]["enum"]
+    assert offered == ["exam", "submission", "online_quiz", "homework", "project"]

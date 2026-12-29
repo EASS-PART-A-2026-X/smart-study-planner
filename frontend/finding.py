@@ -33,8 +33,10 @@ class Wanted(NamedTuple):
     kinds: frozenset[str] = frozenset()  # empty: every type
 
     def fits(self, task: api.Task) -> bool:
-        """Every word is in the title or the course name, and the filters agree."""
-        text = simple(f"{task['title']}\n{task['course']['name']}")
+        """Every word is in the title, the course name or the user's own name for the
+        type, and the filters agree."""
+        own_type = task.get("custom_type") or ""
+        text = simple(f"{task['title']}\n{task['course']['name']}\n{own_type}")
         return (
             all(word in text for word in self.words)
             and (not self.courses or task["course_id"] in self.courses)

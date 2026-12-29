@@ -23,6 +23,7 @@ DEFAULT_TYPES = (
     TaskType.SUBMISSION,
     TaskType.ONLINE_QUIZ,
     TaskType.PROJECT,
+    TaskType.OTHER,
 )
 
 router = APIRouter(tags=["calendar"])

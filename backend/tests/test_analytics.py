@@ -65,6 +65,12 @@ def test_no_event_can_be_tied_to_a_person(make_client, events):
     assert "2099" not in str(events)
 
 
+def test_a_type_the_user_named_is_not_sent(client, events):
+    body = task(add_course(client), type="other", custom_type=PRIVATE)
+    assert client.post("/tasks", json=body).status_code == 201
+    assert told(events) == [("task_added", {"type": "other"})]
+
+
 def test_a_refused_action_is_not_counted(client, events):
     course = add_course(client)
     assert client.post("/tasks", json=task(course, title="")).status_code == 422

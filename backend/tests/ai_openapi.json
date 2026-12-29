@@ -699,7 +699,8 @@
      "submission",
      "online_quiz",
      "homework",
-     "project"
+     "project",
+     "other"
     ],
     "title": "TaskType",
     "type": "string"

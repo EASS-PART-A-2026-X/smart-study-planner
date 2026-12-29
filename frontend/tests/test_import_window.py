@@ -190,6 +190,17 @@ def test_an_exam_changed_to_homework_sends_no_location(backend):  # noqa: F811
     assert "location" not in sent_json(confirm)["create"][0]
 
 
+def test_an_item_can_get_a_type_the_user_names(backend):  # noqa: F811
+    confirm = confirming(backend)
+    at, _ = previewed(backend, item())
+    at.selectbox(key="import-1-0-type").set_value("other").run()
+    at.text_input(key="import-1-0-custom-type").input("<b>Lab").run()
+    assert "&lt;b&gt;Lab" in tags(at)
+    at.button(key="import-save").click().run()
+    sent = sent_json(confirm)["create"][0]
+    assert (sent["type"], sent["custom_type"]) == ("other", "<b>Lab")
+
+
 def test_a_moved_deadline_changes_only_the_date(backend):  # noqa: F811
     confirm = confirming(backend)
     moved = item(task=task(7, "Exercise 3"), time=None, review=["no_time"])

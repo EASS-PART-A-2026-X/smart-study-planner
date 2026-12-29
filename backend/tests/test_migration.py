@@ -69,12 +69,14 @@ def test_older_tasks_keep_the_event_names_they_were_exported_with(
     # Back to the table as it was before the column.
     with closing(sqlite3.connect(path)) as old, old:
         old.execute("ALTER TABLE task DROP COLUMN calendar_id")
+        old.execute("ALTER TABLE task DROP COLUMN custom_type")
 
     def names() -> list[str]:
         with TestClient(app) as client:
             client.headers["Authorization"] = token
             if len(client.get("/tasks").json()) == 2:
-                client.post("/tasks", json=body | {"title": "New"})
+                own = {"title": "New", "type": "other", "custom_type": "Lab report"}
+                assert client.post("/tasks", json=body | own).status_code == 201
             lines = client.get("/calendar.ics").text.splitlines()
         return [line for line in lines if line.startswith("UID:")]
 

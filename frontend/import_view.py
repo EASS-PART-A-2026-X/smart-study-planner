@@ -235,6 +235,8 @@ def new_fields(
     usual = None if item["type"] == "exam" else time(23, 59)
     day, at = when_fields(places, key, item, usual)
     body = {"title": title.strip(), "type": task_type, "course_id": course_id}
+    if task_type == "other":
+        body["custom_type"] = dialogs.custom_type_field(places.details, key)
     if task_type == "exam":
         body["location"] = dialogs.or_none(
             places.details.text_input(
@@ -253,7 +255,8 @@ def new_fields(
         notes.insert(0, "no_course")
     if not body["title"]:
         notes.insert(0, "no_title")
-    facts = [names.get(course_id), type_name(task_type), day and day_words(item, day)]
+    kind = body.get("custom_type") or type_name(task_type)
+    facts = [names.get(course_id), kind, day and day_words(item, day)]
     facts += [at and f"{at:%H:%M}", body.get("location")]
     return body, notes, [fact for fact in facts if fact]
 

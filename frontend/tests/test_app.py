@@ -293,6 +293,42 @@ def test_exam_form_has_location_and_no_status_or_link(backend):
     assert not keys & {"add-status", "add-link"}
 
 
+@pytest.mark.parametrize(
+    ("typed", "sent"), [(" Lab report ", "Lab report"), ("", None)]
+)
+def test_a_type_that_is_not_in_the_list_can_be_named(backend, typed, sent):
+    post = backend.post("/tasks").mock(
+        return_value=httpx.Response(201, json=task(9, "Acids"))
+    )
+    at = logged_in(backend, [AUTOMATA])
+    at.button(key="add-task").click().run()
+    assert "add-custom-type" not in {w.key for w in at.text_input}
+    at.selectbox(key="add-type").set_value("other").run()
+    at.text_input(key="add-custom-type").input(typed)
+    at.text_input(key="add-title").input("Acids")
+    at.selectbox(key="add-course").set_value(1)
+    at.button(key="add-submit").click().run()
+    body = sent_json(post)
+    assert (body["type"], body["custom_type"]) == ("other", sent)
+
+
+def test_the_users_own_type_is_shown_as_text_and_can_be_changed(backend):
+    own = task(7, "Acids", type="other", custom_type="*Lab*")
+    patch = backend.patch("/tasks/7").mock(return_value=httpx.Response(200, json=own))
+    at = logged_in(
+        backend, [AUTOMATA], [own, task(8, "Speech", type="other", custom_type=None)]
+    )
+    labels = [e.label for e in at.expander]
+    assert any("Acids" in x and "\\*Lab\\*" in x for x in labels)
+    assert any("Speech" in x and "Other" in x for x in labels)
+    at.button(key="edit-7").click().run()
+    field = at.text_input(key="edit-7-custom-type")
+    assert field.value == "*Lab*"
+    field.input("Lab report")
+    at.button(key="save-7").click().run()
+    assert sent_json(patch)["custom_type"] == "Lab report"
+
+
 def test_add_task_without_a_course_warns_before_any_request(backend):
     post = backend.post("/tasks")
     at = logged_in(backend, [AUTOMATA])

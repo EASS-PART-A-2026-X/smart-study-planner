@@ -10,6 +10,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, RunContext, UsageLimits
@@ -117,6 +118,14 @@ def parts_to_read(text: str, limit: int = MODEL_TEXT_CHARS) -> tuple[str, bool]:
     return "\n".join(lines), True
 
 
+# "other" is a user's choice, so the model is not offered it. The name and the
+# description are what the model is shown, unchanged since it was measured (evals/).
+FoundType = StrEnum(
+    "TaskType", {t.name: t.value for t in TaskType if t is not TaskType.OTHER}
+)
+FoundType.__doc__ = TaskType.__doc__
+
+
 class ExtractedItem(BaseModel):
     """One task or exam that the text announces."""
 
@@ -130,7 +139,7 @@ class ExtractedItem(BaseModel):
         max_length=200,
         description="Short, in the language of the text, such as 'Exercise 3'",
     )
-    type: TaskType = Field(
+    type: FoundType = Field(
         description="homework: an exercise or problem sheet, also one that is handed "
         "in. submission: a report, "
         "essay or other work to hand in. project: a project. online_quiz: a quiz. "
