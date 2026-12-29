@@ -10,6 +10,7 @@ import pytest
 from app.ai_client import TIMEOUT, AIClient, get_ai_client
 from app.main import app
 from app.planning import get_today
+from tests.conftest import told
 
 SUNDAY = date(2026, 11, 1)
 HOURS = {"sunday": 2, "monday": 2, "tuesday": 2, "wednesday": 3, "thursday": 0}
@@ -468,3 +469,21 @@ def test_timeouts_are_explicit():
     ai = AIClient()
     assert ai._http.timeout == TIMEOUT
     ai.close()
+
+
+# ---- Anonymous events ----
+
+
+def test_a_plan_event_says_only_how_the_plan_was_made(ready, fake_ai, events):
+    fake_ai(good)
+    plan = ready.post("/plan").json()
+    said = {"source": plan["source"], "fallback_reason": plan["fallback_reason"]}
+    assert told(events) == [("plan_built", said)]
+    ready.get("/plan")
+    assert len(events) == 1
+
+
+def test_a_plan_that_failed_is_not_counted(ready, fake_ai, events):
+    fake_ai(refuse)
+    assert ready.post("/plan").status_code == 503
+    assert events == []

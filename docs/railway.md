@@ -61,7 +61,7 @@ The site can be published without a model. This is a decision for the owner:
 | Weekly plans | made by the planning rules | the model arranges the week, and the rules check it |
 | Importing tasks, describing a change | says that the feature is not available here yet | works, with a preview to confirm |
 | Key | none | `GROQ_API_KEY`, on `ai-service` only |
-| What leaves the site | nothing | titles, courses, dates, notes and pasted text go to Groq |
+| What leaves the site, apart from [anonymous events](../README.md#anonymous-events) if they are on | nothing | titles, courses, dates, notes and pasted text go to Groq |
 | Limit | none | shared by all visitors |
 
 With a real model:
@@ -119,7 +119,7 @@ The second line signs up a few throwaway accounts (`e2e-...@example.com`) with m
 | Railway account, connected to GitHub | done by the student | no |
 | Sign-up is open to anyone, with no limit on login attempts, email check, password reset or account deletion | known limits | a decision: fine for a course demo with made-up data, not for real users |
 | Hosted AI model | the student connected Groq on the public site; a test there is not recorded yet | no, but a decision: see [A real model, or not](#a-real-model-or-not) |
-| PostHog analytics | not written, no key | no, but the lecturer asked for it |
+| PostHog analytics | written, off until `POSTHOG_KEY` is set on `backend`; see [Anonymous events](../README.md#anonymous-events) | no, but the lecturer asked for it |
 | Backups | manual only | no, but data can be lost |
 
 ## Memory and cost

@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, field_validator
 
-from app import db
+from app import analytics, db
 from app.ai_client import AIClientDep, ai_errors
 from app.ai_contract import (
     Constraints,
@@ -243,6 +243,7 @@ def make_plan(
     row.answer = answer.model_dump(mode="json")
     session.add(row)
     session.commit()
+    analytics.plan_built(answer.source, answer.fallback_reason)
     return plan_public(row, outdated=False)
 
 

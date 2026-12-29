@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from app import db
+from app import analytics, db
 from app.auth import CurrentUser
 from app.models import FINISHED_STATUSES, StudySession, Task, User
 from app.queries import own_task, public, study_minutes
@@ -152,6 +152,7 @@ def stop(
     row.minutes = minutes
     session.add(row)
     session.commit()
+    analytics.timer_stopped()
     return session_public(row, session.get(Task, row.task_id))
 
 

@@ -5,6 +5,7 @@ from sqlmodel import Session, delete, func, select
 
 from app import (
     adjusting,
+    analytics,
     auth,
     calendar_export,
     db,
@@ -147,7 +148,9 @@ def list_tasks_by_course(
 def create_task(
     body: TaskCreate, session: db.SessionDep, user: CurrentUser
 ) -> TaskPublic:
-    return public(session, save(session, new_task(session, user, body)))
+    task = public(session, save(session, new_task(session, user, body)))
+    analytics.task_added(task.type)
+    return task
 
 
 @app.get("/tasks/{task_id}", response_model=TaskPublic)

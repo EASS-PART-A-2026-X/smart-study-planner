@@ -26,7 +26,7 @@ Sources: the course's [assignments and rules](https://github.com/EASS-PART-A-202
 | `v1.0.0` on a commit with green CI, started from a clean clone of the tag | | **not tagged** |
 | Live demo and individual discussion | the same script | on 2027-01-11 |
 
-A public site and PostHog analytics were announced by the lecturer, but are not in the course repository: the official page calls cloud hosting optional, and a search on 2026-12-23 found no mention of PostHog. The [public site](https://smartstudyplanner.up.railway.app/) is live on Railway, and `scripts/check_hosted.py` passed on it on 2026-12-29; [Hosting on Railway](railway.md#after-publishing) lists what else to check there. PostHog does not exist yet.
+A public site and PostHog analytics were announced by the lecturer, but are not in the course repository: the official page calls cloud hosting optional, and a search on 2026-12-23 found no mention of PostHog. The [public site](https://smartstudyplanner.up.railway.app/) is live on Railway, and `scripts/check_hosted.py` passed on it on 2026-12-29; [Hosting on Railway](railway.md#after-publishing) lists what else to check there. The backend can send [anonymous events](../README.md#anonymous-events) to PostHog. It is off until a key is set, and was not yet seen in a real PostHog project.
 
 ## What each check does not prove
 

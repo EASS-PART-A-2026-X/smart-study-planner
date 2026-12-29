@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import select
 
-from app import db
+from app import analytics, db
 from app.models import (
     AuthToken,
     Credentials,
@@ -94,6 +94,7 @@ def sign_up(body: Credentials, session: db.SessionDep) -> User:
     session.add(user)
     session.commit()
     session.refresh(user)
+    analytics.signed_up()
     return user
 
 
