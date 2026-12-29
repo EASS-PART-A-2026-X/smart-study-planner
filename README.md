@@ -810,14 +810,15 @@ ai-service/
 
 ### Open-source contributions
 
-Two of the three required pull requests are merged. All details were checked on GitHub on 2026-12-23.
+All three required pull requests are merged. Every merge was checked on GitHub on 2026-12-29, and each star count shows its own date.
 
 | Student | Repository | License | Stars | Pull request | Contribution | On the main branch |
 |---|---|---|---|---|---|---|
-| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [psf/black](https://github.com/psf/black) | [MIT](https://github.com/psf/black/blob/main/LICENSE) | 42,348 on 2026-12-23 | [#5735](https://github.com/psf/black/pull/5735) | Black's preview style splits a long standalone `and` / `or` expression across lines | merged into `main` on 2026-12-01 as [`0fceb03`](https://github.com/psf/black/commit/0fceb03a36ee496005aa82c6cef8b49c493e30b0) |
-| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | [MIT](https://github.com/pytest-dev/pytest/blob/main/LICENSE) | 15,015 on 2026-12-23 | [#15707](https://github.com/pytest-dev/pytest/pull/15707) | A traceback shows the source line, not `???`, when an exception is raised in a later `case` of a `match` statement | merged into `main` on 2026-12-22 as [`10089dd`](https://github.com/pytest-dev/pytest/commit/10089ddf7e3740427806acb64074af96203d463c) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [psf/black](https://github.com/psf/black) | [MIT](https://github.com/psf/black/blob/main/LICENSE) | 42,209 on 2026-11-23, the day it was opened | [#5735](https://github.com/psf/black/pull/5735) | Black's preview style splits a long standalone `and` / `or` expression across lines | merged into `main` on 2026-12-01 as [`0fceb03`](https://github.com/psf/black/commit/0fceb03a36ee496005aa82c6cef8b49c493e30b0) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | [MIT](https://github.com/pytest-dev/pytest/blob/main/LICENSE) | 15,015 on 2026-12-23, the day after it was opened | [#15707](https://github.com/pytest-dev/pytest/pull/15707) | A traceback shows the source line, not `???`, when an exception is raised in a later `case` of a `match` statement | merged into `main` on 2026-12-22 as [`10089dd`](https://github.com/pytest-dev/pytest/commit/10089ddf7e3740427806acb64074af96203d463c) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [locustio/locust](https://github.com/locustio/locust) | [MIT](https://github.com/locustio/locust/blob/master/LICENSE) | 28,380 on 2026-12-29, the day it was opened | [#3719](https://github.com/locustio/locust/pull/3719) | The web UI keeps every selected value of an `is_multiple` argument that has no default, not only the first | merged into `master` on 2026-12-29 as [`9f81109`](https://github.com/locustio/locust/commit/9f811095dcbd803954b093e5a23b87044c2ed0bc) |
 
-To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` prints `ahead` when `main` contains the commit.
+To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` prints `ahead` (or `identical`) when `main` contains the commit. For locust the branch is `master`.
 
 ## AI-use note
 
