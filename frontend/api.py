@@ -41,6 +41,7 @@ class Task(TypedDict):
     link: str | None
     location: str | None
     notes: str | None
+    custom_type: str | None  # only for the type "other"
     studied_minutes: int  # the sum of its study sessions
 
 

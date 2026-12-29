@@ -199,3 +199,54 @@ def test_patch_moves_task_to_another_course(client, course_id):
     assert (
         client.patch(f"/tasks/{task['id']}", json={"course_id": 999}).status_code == 422
     )
+
+
+# ---- A type the user named ----
+
+
+def add_own(client, **fields):
+    course = client.post("/courses", json={"name": "Chemistry"}).json()["id"]
+    body = {"course_id": course, "title": "Acids", "due_at": "2099-01-20T09:00:00"}
+    return client.post("/tasks", json=body | {"type": "other"} | fields)
+
+
+def test_a_task_can_have_a_type_the_user_named(client):
+    created = add_own(client, custom_type="  Lab report ")
+    assert created.status_code == 201
+    assert created.json()["custom_type"] == "Lab report"
+    [task] = client.get("/tasks").json()
+    assert (task["type"], task["custom_type"]) == ("other", "Lab report")
+    assert task["status"] == "todo"
+
+
+def test_the_name_of_other_is_optional_and_can_be_changed_or_cleared(client):
+    task = add_own(client).json()
+    assert task["custom_type"] is None
+    for name in ("Presentation", None):
+        changed = client.patch(f"/tasks/{task['id']}", json={"custom_type": name})
+        assert changed.json()["custom_type"] == name
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"type": "homework", "custom_type": "Lab report"},
+        {"type": "exam", "custom_type": "Lab report"},
+        {"custom_type": ""},
+        {"custom_type": "x" * 41},
+    ],
+)
+def test_a_name_that_does_not_fit_is_422(client, fields):
+    assert add_own(client, **fields).status_code == 422
+
+
+def test_changing_the_type_clears_the_name_it_had(client):
+    task = add_own(client, custom_type="Lab report").json()
+    changed = client.patch(f"/tasks/{task['id']}", json={"type": "homework"})
+    assert changed.status_code == 200
+    assert changed.json()["custom_type"] is None
+
+
+def test_a_task_of_another_type_is_in_the_calendar_by_default(client):
+    add_own(client, custom_type="Lab report")
+    assert "SUMMARY:Acids (Chemistry)" in client.get("/calendar.ics").text

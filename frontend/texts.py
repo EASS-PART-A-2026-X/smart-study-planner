@@ -249,6 +249,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "type_online_quiz": {"en": "Online quiz", "he": "בוחן ממוחשב"},
     "type_homework": {"en": "Homework", "he": "עבודת בית"},
     "type_project": {"en": "Project", "he": "פרויקט"},
+    "type_other": {"en": "Other", "he": "אחר"},
     "status_todo": {"en": "To do", "he": "לביצוע"},
     "status_in_progress": {"en": "In progress", "he": "בתהליך"},
     "status_done": {"en": "Done", "he": "בוצע"},
@@ -270,6 +271,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "he": "קודם צריך להוסיף את הקורס החדש, או לבטל.",
     },
     "type": {"en": "Type", "he": "סוג"},
+    "custom_type": {"en": "What type is it? (optional)", "he": "איזה סוג? (רשות)"},
+    "custom_type_example": {
+        "en": "For example: presentation",
+        "he": "לדוגמה: מצגת",
+    },
     "title": {"en": "Title", "he": "כותרת"},
     "course": {"en": "Course", "he": "קורס"},
     "choose_course": {"en": "Choose a course", "he": "בחירת קורס"},
@@ -336,6 +342,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "cal_online_quiz": {"en": "Online quizzes", "he": "בחנים ממוחשבים"},
     "cal_homework": {"en": "Homework", "he": "עבודות בית"},
     "cal_project": {"en": "Projects", "he": "פרויקטים"},
+    "cal_other": {"en": "Other", "he": "אחר"},
     "cal_once": {
         "en": "**This is a one-time copy.** Later changes here will not reach your "
         "calendar.",

@@ -38,7 +38,10 @@ def create_db_and_tables() -> None:
 # would use a migration tool such as Alembic.)
 ADDED_COLUMNS = {
     "user": {"language": "VARCHAR NOT NULL DEFAULT 'en'"},
-    "task": {"calendar_id": "VARCHAR NOT NULL DEFAULT ''"},
+    "task": {
+        "calendar_id": "VARCHAR NOT NULL DEFAULT ''",
+        "custom_type": "VARCHAR(40)",
+    },
 }
 # A task from before the column keeps the name it had in files already exported.
 # Also at every later start, since an older version of the app may have run meanwhile.

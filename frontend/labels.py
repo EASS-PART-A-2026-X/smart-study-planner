@@ -6,7 +6,7 @@ from datetime import date, datetime
 import api
 from texts import date_time, t
 
-TYPES = ["exam", "submission", "online_quiz", "homework", "project"]
+TYPES = ["exam", "submission", "online_quiz", "homework", "project", "other"]
 STATUSES = ["todo", "in_progress", "done"]
 FINISHED = ("done", "past")  # no more work needed: sorted last, folded away
 
@@ -51,6 +51,11 @@ def color_css() -> str:
 
 def type_name(code: str) -> str:
     return t(f"type_{code}")
+
+
+def task_type_name(task: api.Task) -> str:
+    """The user's own name for the type, if they gave one. May hold Markdown."""
+    return task.get("custom_type") or type_name(task["type"])
 
 
 def status_name(code: str) -> str:

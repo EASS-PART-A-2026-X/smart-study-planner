@@ -241,3 +241,10 @@ def test_there_is_nothing_to_search_before_the_first_task(backend):  # noqa: F81
 
 def test_nothing_wanted_fits_everything():
     assert all(Wanted().fits(t) for t in TASKS)
+
+
+def test_a_search_finds_the_users_own_name_for_a_type():
+    own = task(5, "Acids", type="other", custom_type="Lab report")
+    assert Wanted(words=("lab", "acids")).fits(own)
+    assert Wanted(kinds=frozenset({"other"})).fits(own)
+    assert not Wanted(words=("project",)).fits(own)

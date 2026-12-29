@@ -45,6 +45,7 @@ class TaskType(StrEnum):
     ONLINE_QUIZ = "online_quiz"
     HOMEWORK = "homework"
     PROJECT = "project"
+    OTHER = "other"  # chosen by a user, never by the model: see FoundType
 
 
 class WeeklyHours(Request):

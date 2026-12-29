@@ -37,6 +37,8 @@ def change_task(session: Session, user: User, task: Task, body: TaskUpdate) -> T
         # A task becoming an exam drops its stored status: an exam's status comes
         # from its date. A status the client sent is kept, so validation rejects it.
         merged["status"] = None
+    if merged["type"] != TaskType.OTHER and "custom_type" not in changes:
+        merged["custom_type"] = None  # the name belonged to the type it had
     try:
         checked = TaskCreate.model_validate(merged)
     except ValidationError as error:

@@ -8,7 +8,7 @@ import streamlit as st
 import account
 import api
 import calendar_view
-from labels import STATUSES, TYPES, plain, status_name, type_name
+from labels import STATUSES, TYPES, plain, status_name, task_type_name, type_name
 from texts import day_label, error_message, study_time, t
 
 # Which dialog is open lives in session state, and show_open() draws it on
@@ -61,6 +61,19 @@ def or_none(text: str) -> str | None:
     return text.strip() or None
 
 
+def custom_type_field(place, key: str, current: str | None = None) -> str | None:
+    """The user's own name for a type that is not in the list."""
+    return or_none(
+        place.text_input(
+            t("custom_type"),
+            current or "",
+            max_chars=40,
+            placeholder=t("custom_type_example"),
+            key=f"{key}-custom-type",
+        )
+    )
+
+
 def task_fields(
     key: str,
     task_type: str,
@@ -74,6 +87,7 @@ def task_fields(
     is_exam = task_type == "exam"
     due = datetime.fromisoformat(current["due_at"]) if current else None
 
+    own_type = st.container()  # always one place, so the fields below never move
     body = {
         "title": st.text_input(
             t("title"),
@@ -84,6 +98,10 @@ def task_fields(
         ),
         "course_id": course_id,
     }
+    if task_type == "other":
+        body["custom_type"] = custom_type_field(
+            own_type, key, current.get("custom_type")
+        )
     if task:
         names = {course["id"]: course["name"] for course in courses}
         body["course_id"] = st.selectbox(
@@ -244,10 +262,10 @@ def course_field(courses: list[api.Course], dialog: dict) -> int | None:
 
 
 def add_task(courses: list[api.Course], dialog: dict) -> None:
-    # Outside the form, so choosing a type redraws the form with that type's fields.
-    task_type = st.selectbox(t("type"), TYPES, format_func=type_name, key="add-type")
     with st.container():  # always one place, so the form below never moves
         course_id = course_field(courses, dialog)
+    # Outside the form, so choosing a type redraws the form with that type's fields.
+    task_type = st.selectbox(t("type"), TYPES, format_func=type_name, key="add-type")
     with st.form("add-task", border=False):
         body = {
             "type": task_type,
@@ -272,7 +290,7 @@ def add_task(courses: list[api.Course], dialog: dict) -> None:
 
 def edit_task(task: api.Task, courses: list[api.Course]) -> None:
     tid = task["id"]
-    st.caption(type_name(task["type"]))
+    st.caption(plain(task_type_name(task)))
     with st.form(f"edit-{tid}", border=False):
         changes = task_fields(f"edit-{tid}", task["type"], courses, task)
         if st.form_submit_button(
