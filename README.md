@@ -270,6 +270,7 @@ Every task belongs to one course.
 
 An exam's `status` is never sent: it is `todo` until the exam's date and time pass, then `past` (past, not done: the date passing does not mean the exam was taken).
 Sending a field that does not fit the task's type returns `422`.
+The type **Other** has a field to write what it is, and that name is shown in place of the type.
 
 ## API
 
@@ -506,7 +507,7 @@ uv run streamlit run main.py
 
 Open http://localhost:8501, then **Sign up** or **Log in** (the login lasts until you log out, for up to 14 days). The switch at the top chooses between two screens, **Tasks and exams** (shown first) and **Weekly study plan**. Each screen has one main action; quieter actions and details open on demand.
 
-**Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type; **Other** has a field to write what it is, and that name is shown in place of the type. A course that is missing can be added in the same window, next to the course field, and what was already filled in stays. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
+**Tasks and exams:** **By due date** lists the open items, the nearest due date first. **By course** shows a card per course with all of its tasks; the **+** card adds a course, and each card has its own **Add** and **Edit course** (rename or delete). **Add a task or exam** opens a form whose fields follow the type. A course that is missing can be added in the same window, next to the course field, and what was already filled in stays. The circle before a task marks it as done in one click, and completed or past items fold into one line at the end, where the same circle takes it back. Open a task to see its details, start the timer, add study time, or **Edit** it: the edit form also changes its status and deletes it.
 
 **Finding a task:** the search field above the list looks in titles, course names and the types that users named, in any language and any order of words, and ignores upper case and vowel points. **Filter** narrows by course and by type. They work together and in both views, the backend's order stays, and a search also shows completed items. While something is filtered, a line says how many are shown, and **Show everything** clears it all. Exporting to a calendar ignores the search and the filters.
 
