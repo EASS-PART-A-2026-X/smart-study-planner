@@ -1,6 +1,6 @@
 # Hosting on Railway
 
-How to put the three services on Railway. **Nothing is deployed yet.** The images were rehearsed on one computer (see [What was checked](#what-was-checked)), not on Railway itself. Railway's limits below were read in its documentation on 2026-12-28 and can change.
+How to put the three services on Railway. **The site is live at <https://smartstudyplanner.up.railway.app/>**; the student deployed it. The images were first rehearsed on one computer (see [What was checked](#what-was-checked)). Railway's limits below were read in its documentation on 2026-12-28 and can change.
 
 ```
 browser --https/wss--> frontend (public) --private network--> backend (volume) --private network--> ai-service
@@ -116,9 +116,9 @@ The second line signs up a few throwaway accounts (`e2e-...@example.com`) with m
 
 | | State | Blocks publishing? |
 |---|---|---|
-| Railway account, connected to GitHub | does not exist; the owner opens it and accepts the terms | yes |
+| Railway account, connected to GitHub | done by the student | no |
 | Sign-up is open to anyone, with no limit on login attempts, email check, password reset or account deletion | known limits | a decision: fine for a course demo with made-up data, not for real users |
-| Hosted AI model | works locally with a free Groq key; never tried from Railway | no, but a decision: see [A real model, or not](#a-real-model-or-not) |
+| Hosted AI model | the student connected Groq on the public site; a test there is not recorded yet | no, but a decision: see [A real model, or not](#a-real-model-or-not) |
 | PostHog analytics | not written, no key | no, but the lecturer asked for it |
 | Backups | manual only | no, but data can be lost |
 
@@ -155,9 +155,11 @@ On one computer, with [`deploy/compose.hosted.yml`](../deploy/compose.hosted.yml
 
 **With a real model,** on 2026-12-28, through the three services on this computer and not in this rehearsal: importing a task and describing a change in a browser, in English and Hebrew, on a desktop and at a phone's width, and a plan arranged by the model, in English on a desktop. All with `groq:openai/gpt-oss-120b` and made-up data.
 
-This is **local readiness, not a verified deployment**. **Not checked:**
+**On the public site,** on 2026-12-29, `python scripts/check_hosted.py` passed: the page and its health check answer, the API is not reachable through the site, another site cannot open its connection, and the login cookie needs a real ticket. This check does not log in, so it does not show that saving data or making a plan works there.
 
-- Railway's own builder, proxy, private network and volume, waking from sleep, and the real cost.
-- Groq from Railway: whether the key arrives, and whether the outbound network allows it.
+The rest of [After publishing](#after-publishing) is not recorded yet. **Not checked:**
+
+- Railway's private network and volume, waking from sleep, and the real cost.
+- Groq from Railway: a plan, an import and a change that show the model answering there.
 - Several people using a real model at once, and what the AI service needs in memory then.
 - The site on a real phone. A phone's width was checked in a desktop browser.

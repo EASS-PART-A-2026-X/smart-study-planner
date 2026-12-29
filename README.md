@@ -80,7 +80,7 @@ needs only Python and Docker. With a throwaway account it checks that a plan is 
 
 ## Hosting
 
-Not deployed yet. [Hosting on Railway](docs/railway.md) lists the services, settings, plan limits and what is still missing. To try the hosted setup on this computer, with 0.5 GB per service and no demo account:
+The site is live on Railway: **<https://smartstudyplanner.up.railway.app/>**. [Hosting on Railway](docs/railway.md) lists the services, settings, plan limits, and what was and was not checked on the live site. To try the hosted setup on this computer, with 0.5 GB per service and no demo account:
 
 ```bash
 docker compose -f deploy/compose.hosted.yml up --build --wait     # http://localhost:18501
@@ -810,28 +810,26 @@ ai-service/
 
 ### Open-source contributions
 
-Two of the three required pull requests are merged. All details were checked on GitHub on 2026-12-23.
+All three required pull requests are merged. Every merge was checked on GitHub on 2026-12-29, and each star count shows its own date.
 
 | Student | Repository | License | Stars | Pull request | Contribution | On the main branch |
 |---|---|---|---|---|---|---|
-| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [psf/black](https://github.com/psf/black) | [MIT](https://github.com/psf/black/blob/main/LICENSE) | 42,348 on 2026-12-23 | [#5735](https://github.com/psf/black/pull/5735) | Black's preview style splits a long standalone `and` / `or` expression across lines | merged into `main` on 2026-12-01 as [`0fceb03`](https://github.com/psf/black/commit/0fceb03a36ee496005aa82c6cef8b49c493e30b0) |
-| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | [MIT](https://github.com/pytest-dev/pytest/blob/main/LICENSE) | 15,015 on 2026-12-23 | [#15707](https://github.com/pytest-dev/pytest/pull/15707) | A traceback shows the source line, not `???`, when an exception is raised in a later `case` of a `match` statement | merged into `main` on 2026-12-22 as [`10089dd`](https://github.com/pytest-dev/pytest/commit/10089ddf7e3740427806acb64074af96203d463c) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [psf/black](https://github.com/psf/black) | [MIT](https://github.com/psf/black/blob/main/LICENSE) | 42,209 on 2026-11-23, the day it was opened | [#5735](https://github.com/psf/black/pull/5735) | I fixed an issue where long standalone `and` and `or` expressions stayed on one line. In preview mode, Black now splits them across lines when needed. | merged into `main` on 2026-12-01 as [`0fceb03`](https://github.com/psf/black/commit/0fceb03a36ee496005aa82c6cef8b49c493e30b0) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [pytest-dev/pytest](https://github.com/pytest-dev/pytest) | [MIT](https://github.com/pytest-dev/pytest/blob/main/LICENSE) | 15,015 on 2026-12-23, the day after it was opened | [#15707](https://github.com/pytest-dev/pytest/pull/15707) | I fixed a traceback issue where pytest showed `???` instead of the failing `case` line. After a maintainer pointed out a multi-line case that still failed, I updated the fix and added a test for it. | merged into `main` on 2026-12-22 as [`10089dd`](https://github.com/pytest-dev/pytest/commit/10089ddf7e3740427806acb64074af96203d463c) |
+| Oriya Peretz ([@oriya-peretz](https://github.com/oriya-peretz)) | [locustio/locust](https://github.com/locustio/locust) | [MIT](https://github.com/locustio/locust/blob/master/LICENSE) | 28,380 on 2026-12-29, the day it was opened | [#3719](https://github.com/locustio/locust/pull/3719) | I fixed a bug where the web UI kept only the first choice for a multi-select option with no default. Now it keeps all the selected values. | merged into `master` on 2026-12-29 as [`9f81109`](https://github.com/locustio/locust/commit/9f811095dcbd803954b093e5a23b87044c2ed0bc) |
 
-To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` prints `ahead` when `main` contains the commit.
+To check a merge: `gh api repos/psf/black/compare/0fceb03...main --jq .status` prints `ahead` (or `identical`) when `main` contains the commit. For locust the branch is `master`.
 
 ## AI-use note
 
-> **Draft, waiting for the student.** The course asks for the tools used, the help received and the checks performed. The student has not confirmed this note yet. Nothing below states what they reviewed or tested themselves.
+**The product.** I used Claude Code to build Smart Study Planner and ChatGPT and Codex to review the work and help me with setup and deployment.
 
-**Tools:** Claude (Claude Code); its commits are marked `Co-Authored-By: Claude`.
+I tested the site myself. I also set up Railway, connected the repository, and followed the deployment steps.
 
-**Help received:** it drafted code, tests, Dockerfiles, Docker Compose, CI, the evaluation cases and the documentation, from the student's requirements and decisions.
+I made decisions about how the site should look and work. I chose a simpler white-and-gold design and asked for clearer Hebrew labels.
 
-**Checks the assistant ran:** the automated tests, the browser tests, the stack check and the clean-clone run described in this README. They show that the product behaves as described, not that the student reviewed it.
+**Open-source contributions.** I used Claude Code and OpenAI Codex to help investigate bugs and work on fixes and tests. For my open-source contributions, I reproduced the bugs, ran the relevant tests locally, and checked that the fixes worked.
 
-**For the student to complete, in their own words, and only what is true:**
+**What Claude Code did in this repository:** it drafted code, tests, Dockerfiles, Docker Compose, CI, the evaluation cases and the documentation, from the student's requirements and decisions. Its commits are marked `Co-Authored-By: Claude`.
 
-- [ ] Which parts I reviewed, and how
-- [ ] What I ran and tested myself
-- [ ] What I changed or rejected in the assistant's work
-- [ ] Any other tool I used
+**Checks Claude Code ran:** the automated tests, the browser tests, the stack check and the clean-clone run described in this README.
