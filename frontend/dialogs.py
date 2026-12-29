@@ -193,6 +193,7 @@ def create_missing_course(courses: list[api.Course], dialog: dict) -> None:
 
 def course_field(courses: list[api.Course], dialog: dict) -> int | None:
     """Choose the new task's course, or add one that is missing, in the same window.
+    A window opened from a course's card has its course, so it does not offer a new one.
 
     This is outside the task's form and redraws the window only, not the page: what
     was typed in the form waits in the browser until it is sent.
@@ -211,6 +212,8 @@ def course_field(courses: list[api.Course], dialog: dict) -> int | None:
             placeholder=t("choose_course"),
             key="add-course",
         )
+        if dialog.get("course_id") in names:  # opened from that course's card
+            return course_id
         if not dialog.get("adding"):
             st.button(
                 t("add_new_course"),

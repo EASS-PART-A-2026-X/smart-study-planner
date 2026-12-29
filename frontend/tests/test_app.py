@@ -405,6 +405,17 @@ def test_a_course_that_cannot_be_added_adds_no_task(backend, answer, message):
     assert sent_json(post)["course_id"] == 2
 
 
+def test_only_the_main_button_offers_a_new_course(backend):
+    at = logged_in(backend, [AUTOMATA, STATISTICS])
+    at.button_group(key="view").set_value("course").run()
+    at.button(key="course-add-2").click().run()
+    assert at.selectbox(key="add-course").value == 2
+    assert "course-new" not in keys(at)
+
+    at.button(key="add-task").click().run()
+    assert "course-new" in keys(at)
+
+
 def test_a_course_without_a_name_is_not_sent(backend):
     created = backend.post("/courses")
     at = window(backend, [AUTOMATA])
