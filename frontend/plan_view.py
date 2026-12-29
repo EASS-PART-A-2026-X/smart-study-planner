@@ -220,18 +220,25 @@ def standing(plan: api.Plan, colors: dict[str, str]) -> None:
             breakdown(item, due_word)
 
 
-def details(plan: api.Plan) -> bool:
+def details(plan: api.Plan) -> None:
     """How the plan was made. An up-to-date plan can be planned again from here."""
     made = date_time(datetime.fromisoformat(plan["created_at"]))
     with st.expander(t("plan_made", when=made) + separator() + t("plan_details")):
+        # The button is the last thing on the page, so its answer is shown above it:
+        # below, it would be under the edge of the screen.
+        answer = st.container()
         st.caption(t("plan_basis"))
         st.caption(source_line(plan))
-        return not plan["outdated"] and st.button(
+        if plan["outdated"]:
+            return
+        if st.button(
             t("plan_again"),
             key="plan-again",
             type="tertiary",
             icon=":material/refresh:",
-        )
+        ):
+            with answer:
+                build()
 
 
 def plan_page() -> None:
@@ -292,8 +299,7 @@ def plan_page() -> None:
         colors = {course["name"]: by_id[course["id"]] for course in courses}
         week(plan, colors)
         standing(plan, colors)
-        if details(plan):
-            build()
+        details(plan)
 
     match st.session_state.get("dialog", {}).get("name"):
         case "study-hours":

@@ -231,6 +231,20 @@ def test_an_up_to_date_plan_can_be_planned_again_from_its_details(backend):
     assert at.success[0].value == "Your study plan is ready."
 
 
+def test_a_failure_is_shown_above_the_button_that_was_clicked(backend):
+    """Below the button, the last thing on the page, it would be out of sight."""
+    answer = httpx.Response(503, json={"detail": "AI service unavailable"})
+    backend.post("/plan").mock(return_value=answer)
+    at = my_plan(backend)
+
+    at.button(key="plan-again").click().run()
+
+    [made] = [box for box in at.expander if box.label.startswith("Made")]
+    kinds = [part.type for part in made]
+    assert "Your previous plan is kept" in made.error[0].value
+    assert kinds.index("error") < kinds.index("button")
+
+
 def test_a_plan_made_without_the_ai_because_of_its_limit_says_so(backend):
     answer = PLAN | {"source": "baseline", "fallback_reason": "limit_reached"}
     backend.post("/plan").mock(return_value=httpx.Response(200, json=answer))
