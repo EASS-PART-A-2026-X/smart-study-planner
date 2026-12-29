@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app import db
+from app import analytics, db
 from app.ai_client import AIClientDep, ai_errors
 from app.ai_contract import (
     ExtractRequest,
@@ -268,4 +268,5 @@ def confirm(
             session.rollback()
             raise
     session.commit()
+    analytics.import_confirmed(added=len(body.create), moved=len(body.move))
     return [public(session, task) for task in tasks]

@@ -26,6 +26,9 @@ services:
     build: ./backend
     environment:
       AI_SERVICE_URL: http://ai-service:8001
+      # Optional, from .env: anonymous product events. Empty: nothing is sent.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-}
     volumes:
       - planner-data:/app/data # the SQLite database
     ports:

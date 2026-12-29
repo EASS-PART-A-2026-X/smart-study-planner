@@ -58,7 +58,7 @@ browser -> frontend :8501 -> backend :8000 -> ai-service (not published)
 - `demo-data` runs once, creates the [demo account](#demo-account) if it is missing, and exits. `Exited (0)` is its normal state.
 - The frontend and the backend are published on `127.0.0.1` only. The AI service has no published port: only the other containers can reach it.
 - The database lives in the named volume `planner-data`, separate from `backend/data/app.db`, which the services use when they run without Docker.
-- A `.env` file at the repository root is optional and reaches only the AI service (see `.env.example`). For an Ollama running on this computer, use `OLLAMA_BASE_URL=http://host.docker.internal:11434/v1`: inside a container, `localhost` is the container itself.
+- A `.env` file at the repository root is optional and is given to the AI service; the backend gets only its two `POSTHOG` settings (see `.env.example`). For an Ollama running on this computer, use `OLLAMA_BASE_URL=http://host.docker.internal:11434/v1`: inside a container, `localhost` is the container itself.
 
 | To | Run |
 |---|---|
@@ -423,8 +423,26 @@ Open http://localhost:8000/docs. Data is stored in `backend/data/app.db`, which 
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./data/app.db` | where the SQLite database lives |
 | `AI_SERVICE_URL` | `http://127.0.0.1:8001` | where the backend sends `POST /plan` |
+| `POSTHOG_KEY` | none | the project token that turns on [anonymous events](#anonymous-events) |
+| `POSTHOG_HOST` | `https://eu.i.posthog.com` | the PostHog region |
 
 See `.env.example`.
+
+### Anonymous events
+
+With `POSTHOG_KEY` set, the backend tells [PostHog](https://posthog.com) what the product is used for. Without it nothing is sent, as in the tests and in CI.
+
+| Event | Sent after | What it says |
+|---|---|---|
+| `signed_up` | an account was created | nothing more |
+| `task_added` | a task or exam was added by hand | its type |
+| `plan_built` | a plan was saved | made by the model or by the rules, and the fallback reason |
+| `import_confirmed` | imported items were saved | how many were added, and how many got a new date |
+| `timer_stopped` | the study timer was stopped | nothing more |
+
+These are all the fields. An email, user id, course, title, note, imported text or date is never sent. PostHog talks only to the backend, so it gets no cookie and no visitor's IP address. Every event has a new random id, creates no person profile (`$process_person_profile: false`) and is not located (`$geoip_disable: true`). The price: it counts actions, not people.
+
+Events leave in the background, with a 3 second limit and no second try. If PostHog is slow or down, events are lost, the backend's log says so, and the user notices nothing. PostHog also answers `200` to a key that does not exist, so a wrong key leaves no trace in the log: after setting one, add a task and look for `task_added` in the project's activity page.
 
 ### Run the tests
 
@@ -755,6 +773,7 @@ backend/
     auth.py        accounts: password hashing, tokens, who is calling
     models.py      task table and request/response models with validation
     db.py          database engine and per-request session
+    analytics.py   anonymous product events, only when a key is set
     ordering.py    the urgency and by-course views
     queries.py     a user's courses and tasks, for the task routes and the plan
     calendar_export.py  exams and deadlines as an .ics file
