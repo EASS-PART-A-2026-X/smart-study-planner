@@ -118,7 +118,7 @@ The second line signs up a few throwaway accounts (`e2e-...@example.com`) with m
 |---|---|---|
 | Railway account, connected to GitHub | done by the student | no |
 | Sign-up is open to anyone, with no limit on login attempts, email check, password reset or account deletion | known limits | a decision: fine for a course demo with made-up data, not for real users |
-| Hosted AI model | works locally with a free Groq key; never tried from Railway | no, but a decision: see [A real model, or not](#a-real-model-or-not) |
+| Hosted AI model | the student connected Groq on the public site; a test there is not recorded yet | no, but a decision: see [A real model, or not](#a-real-model-or-not) |
 | PostHog analytics | not written, no key | no, but the lecturer asked for it |
 | Backups | manual only | no, but data can be lost |
 
@@ -160,6 +160,6 @@ On one computer, with [`deploy/compose.hosted.yml`](../deploy/compose.hosted.yml
 The rest of [After publishing](#after-publishing) is not recorded yet. **Not checked:**
 
 - Railway's private network and volume, waking from sleep, and the real cost.
-- Groq from Railway: whether the key arrives, and whether the outbound network allows it.
+- Groq from Railway: a plan, an import and a change that show the model answering there.
 - Several people using a real model at once, and what the AI service needs in memory then.
 - The site on a real phone. A phone's width was checked in a desktop browser.
