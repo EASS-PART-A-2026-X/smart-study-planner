@@ -80,7 +80,7 @@ needs only Python and Docker. With a throwaway account it checks that a plan is 
 
 ## Hosting
 
-Not deployed yet. [Hosting on Railway](docs/railway.md) lists the services, settings, plan limits and what is still missing. To try the hosted setup on this computer, with 0.5 GB per service and no demo account:
+The site is live on Railway: **<https://smartstudyplanner.up.railway.app/>**. Use made-up data only: sign-up is open to anyone, and there is no password reset. [Hosting on Railway](docs/railway.md) lists the services, settings, plan limits, and what was and was not checked on the live site. To try the hosted setup on this computer, with 0.5 GB per service and no demo account:
 
 ```bash
 docker compose -f deploy/compose.hosted.yml up --build --wait     # http://localhost:18501
