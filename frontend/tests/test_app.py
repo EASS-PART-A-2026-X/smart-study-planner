@@ -303,6 +303,127 @@ def test_add_task_without_a_course_warns_before_any_request(backend):
     assert not post.called
 
 
+# ---- A missing course, added in the task window ----
+
+
+# What was typed in the task's form stays in the browser, and AppTest forgets it, as its
+# get_widget_states says. So e2e/test_course.py checks the draft, and these the rest.
+
+
+def window(backend, courses) -> AppTest:
+    at = logged_in(backend, courses)
+    return at.button(key="add-task").click().run()
+
+
+def save(at: AppTest) -> AppTest:
+    at.text_input(key="add-title").input("Final exam")
+    return at.button(key="add-submit").click().run()
+
+
+def new_course(at: AppTest, name: str) -> AppTest:
+    at.text_input(key="course-new-name").input(name)
+    return at.button(key="course-new-submit").click().run()
+
+
+def keys(at: AppTest) -> set:
+    return {w.key for w in [*at.button, *at.text_input, *at.selectbox]}
+
+
+@pytest.mark.parametrize("courses", [[AUTOMATA, STATISTICS], []], ids=["some", "none"])
+def test_a_missing_course_is_added_and_chosen_in_the_task_window(backend, courses):
+    created = backend.post("/courses").mock(
+        return_value=httpx.Response(201, json={"id": 8, "name": "Biology"})
+    )
+    post = backend.post("/tasks").mock(
+        return_value=httpx.Response(201, json=task(9, "Final exam"))
+    )
+    at = window(backend, courses)
+    if courses:
+        at.button(key="course-new").click().run()
+    else:  # nothing to choose from or to go back to
+        assert not keys(at) & {"add-course", "course-new", "course-new-cancel"}
+    new_course(at, "Biology")
+
+    assert not at.exception
+    assert sent_json(created) == {"name": "Biology"}
+    assert at.selectbox(key="add-course").value == 8
+    names = sorted([c["name"] for c in courses] + ["Biology"])
+    assert at.selectbox(key="add-course").options == names
+    assert "course-new-name" not in keys(at)
+    assert not post.called
+
+    save(at)
+    assert sent_json(post)["course_id"] == 8
+
+
+def test_cancelling_a_new_course_keeps_the_chosen_course(backend):
+    created, post = backend.post("/courses"), backend.post("/tasks")
+    post.mock(return_value=httpx.Response(201, json=task(9, "Final exam")))
+    at = window(backend, [AUTOMATA, STATISTICS])
+    at.selectbox(key="add-course").set_value(2).run()
+    at.button(key="course-new").click().run()
+    at.text_input(key="course-new-name").input("Biology")
+    at.button(key="course-new-cancel").click().run()
+
+    assert "course-new-name" not in keys(at)
+    assert not created.called and not post.called
+    save(at)
+    assert sent_json(post)["course_id"] == 2
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (
+            httpx.Response(
+                409, json={"detail": "A course named 'Statistics' already exists"}
+            ),
+            "already exists",
+        ),
+        (httpx.Response(500), ""),
+        (httpx.ConnectError("refused"), "Cannot reach the server"),
+    ],
+    ids=["taken", "server", "stopped"],
+)
+def test_a_course_that_cannot_be_added_adds_no_task(backend, answer, message):
+    route, post = backend.post("/courses"), backend.post("/tasks")
+    post.mock(return_value=httpx.Response(201, json=task(9, "Final exam")))
+    failing = {
+        "side_effect" if isinstance(answer, Exception) else "return_value": answer
+    }
+    route.mock(**failing)
+    at = window(backend, [AUTOMATA, STATISTICS])
+    at.selectbox(key="add-course").set_value(2).run()
+    at.button(key="course-new").click().run()
+    new_course(at, "Statistics")
+
+    assert message in at.error[0].value
+    assert at.text_input(key="course-new-name").value == "Statistics"
+    assert not post.called
+    at.button(key="course-new-cancel").click().run()
+    save(at)
+    assert sent_json(post)["course_id"] == 2
+
+
+def test_a_course_without_a_name_is_not_sent(backend):
+    created = backend.post("/courses")
+    at = window(backend, [AUTOMATA])
+    at.button(key="course-new").click().run()
+    new_course(at, "  ")
+    assert at.error[0].value == "Give the course a name."
+    assert not created.called
+
+
+def test_a_task_is_not_saved_while_its_course_is_being_added(backend):
+    post = backend.post("/tasks")
+    at = window(backend, [AUTOMATA])
+    at.selectbox(key="add-course").set_value(1).run()
+    at.button(key="course-new").click().run()
+    save(at)
+    assert at.warning[0].value == "First add the new course, or cancel it."
+    assert not post.called
+
+
 # ---- Language ----
 
 
